@@ -1,0 +1,31 @@
+version = 1
+theme = "catppuccin-mocha"
+
+[[line]]
+segments = [
+  { type = "prefix", text = "▸", style = "purple" },
+  { type = "dir", style = "bold blue" },
+  { type = "git", style = "green", show = ["dirty", "branch"] },
+  { type = "model", style = "bold purple" },
+  { type = "group", glue = true, open = "(", close = ")", sep = " | ", punct_style = "muted", children = [
+      { type = "effort", style = "italic text" },
+      { type = "fast", style = "text" },
+  ] },
+]
+
+[[line]]
+segments = [
+  { type = "prefix", text = "▸", style = "purple" },
+  { type = "context", label = "Context", style = "italic cyan" },
+  { type = "rate_5h", label = "5h", style = "italic pink" },
+  { type = "rate_7d", label = "7d", style = "italic pink" },
+]
+
+[[line]]
+segments = [
+  { type = "prefix", text = "▸", style = "purple" },
+  { type = "duration", format = "Duration ({value})", style = "italic subtle" },
+  { type = "cost", format = "Cost ({value})", decimals = 6, style = "orange" },
+  { type = "lines_added", format = "Added ({value})", style = "green" },
+  { type = "lines_removed", format = "Removed ({value})", style = "red" },
+]

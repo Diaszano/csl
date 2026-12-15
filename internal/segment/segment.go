@@ -145,8 +145,8 @@ func Render(c *Context, s *config.Segment) (item render.Item, ok bool) {
 	if format == "" {
 		format = e.format
 	}
-	txt := strings.TrimSpace(expand(format, r.Vals))
-	if txt == "" {
+	txt := expand(format, r.Vals) // not trimmed: formats may pad on purpose (powerline blocks)
+	if strings.TrimSpace(txt) == "" {
 		return render.Item{}, false
 	}
 	if s.Icon != "" {

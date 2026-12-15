@@ -1,0 +1,11 @@
+version = 1
+theme = "catppuccin-mocha"
+
+[[line]]
+segments = [
+  { type = "model", style = "bold purple" },
+  { type = "context", display = "pct", label = "ctx", style = "italic cyan", priority = 3 },
+  { type = "rate_5h", display = "pct", label = "5h", style = "italic pink", priority = 2 },
+  { type = "rate_7d", display = "pct", label = "7d", style = "italic pink", priority = 1 },
+  { type = "cost", style = "orange", priority = 4 },
+]

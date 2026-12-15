@@ -3,6 +3,7 @@ package segment
 import (
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/Diaszano/csl/internal/config"
 )
@@ -26,12 +27,12 @@ func pctSegment(name, pctPath, remainingPath, resetPath string, extra func(*Cont
 		}
 		pct := strconv.Itoa(clampPct(v))
 		bar := Bar(v, c.Bar)
-		def := s.Label + " " + bar
+		def := words(s.Label, bar)
 		switch s.Display {
 		case "pct", "remaining":
-			def = s.Label + " " + pct + "%"
+			def = words(s.Label, pct+"%")
 		case "both":
-			def = s.Label + " " + bar + " " + pct + "%"
+			def = words(s.Label, bar, pct+"%")
 		}
 		vals := map[string]string{"value": def, "bar": bar, "pct": pct, "label": s.Label}
 		if ra, ok := c.In.Num(resetPath); ok && resetPath != "" {
@@ -42,6 +43,17 @@ func pctSegment(name, pctPath, remainingPath, resetPath string, extra func(*Cont
 		}
 		return Result{Vals: vals, Num: v, HasNum: true}, true
 	})
+}
+
+// words joins the non-empty parts with single spaces (an empty label leaves no stray space).
+func words(parts ...string) string {
+	var kept []string
+	for _, p := range parts {
+		if p != "" {
+			kept = append(kept, p)
+		}
+	}
+	return strings.Join(kept, " ")
 }
 
 func usd(v float64, decimals int) string { return fmt.Sprintf("$%.*f", decimals, v) }

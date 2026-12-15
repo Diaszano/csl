@@ -1,0 +1,10 @@
+version = 1
+theme = "catppuccin-mocha"
+
+[[line]]
+segments = [
+  { type = "dir", style = "bold blue" },
+  { type = "model", style = "bold purple" },
+  { type = "context", display = "pct", label = "ctx", style = "italic cyan", levels = [ { at = 70.0, style = "yellow" }, { at = 90.0, style = "red" } ] },
+  { type = "cost", style = "orange" },
+]

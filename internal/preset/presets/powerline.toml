@@ -1,0 +1,16 @@
+version = 1
+theme = "catppuccin-mocha"
+separator = ""
+
+# Needs a powerline/Nerd Font for the "" glyph. Dark text on colored blocks.
+[[line]]
+segments = [
+  { type = "dir", format = " {value} ", style = "bold #1e1e2e bg:blue" },
+  { type = "separator", text = "\ue0b0", style = "blue bg:purple" },
+  { type = "model", format = " {value} ", style = "bold #1e1e2e bg:purple" },
+  { type = "separator", text = "\ue0b0", style = "purple bg:cyan" },
+  { type = "context", display = "pct", label = "ctx", format = " {label} {pct}% ", style = "#1e1e2e bg:cyan", show_empty = true },
+  { type = "separator", text = "\ue0b0", style = "cyan bg:orange" },
+  { type = "cost", format = " {value} ", style = "#1e1e2e bg:orange", show_empty = true },
+  { type = "separator", text = "\ue0b0", style = "orange" },
+]
