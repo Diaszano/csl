@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -131,5 +132,30 @@ func BenchmarkRender(b *testing.B) {
 	cfg := loadPreset(b, "catppuccin-3l")
 	for b.Loop() {
 		Render(cfg, input.Decode(bytes.NewReader(raw)), truecolor, time.Unix(0, 0))
+	}
+}
+
+func TestNarrowTerminalNeverLeavesLoneDecor(t *testing.T) {
+	cfg := loadPreset(t, "catppuccin-3l")
+	raw, err := os.ReadFile("../../testdata/inputs/full.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for cols := 6; cols <= 40; cols++ {
+		env := func(k string) string {
+			if k == "COLUMNS" {
+				return strconv.Itoa(cols)
+			}
+			return ""
+		}
+		out := string(Render(cfg, input.Decode(bytes.NewReader(raw)), env, time.Unix(0, 0)))
+		if out == "" {
+			continue
+		}
+		for _, line := range strings.Split(out, "\n") {
+			if plain := strings.TrimSpace(stripANSI(line)); plain == "" || plain == "▸" {
+				t.Errorf("COLUMNS=%d produced a decoration-only line: %q", cols, line)
+			}
+		}
 	}
 }

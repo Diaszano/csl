@@ -50,18 +50,31 @@ func Width(items []Item, sep string) int {
 }
 
 // Fit drops the lowest-priority item (rightmost on ties) until the line fits width,
-// then truncates the last remaining item with "…". width <= 0 means no limit.
+// then truncates the last remaining item with "…". Decor items go before the last
+// content item, so a line is never left as decoration alone. width <= 0 means no limit.
 func Fit(items []Item, sep string, width int) []Item {
 	if width <= 0 {
 		return items
 	}
 	out := append([]Item(nil), items...)
 	for len(out) > 1 && Width(out, sep) > width {
-		drop := 0
+		content := 0
+		for _, it := range out {
+			if !it.Decor {
+				content++
+			}
+		}
+		drop := -1
 		for i, it := range out {
-			if it.Priority <= out[drop].Priority {
+			if content <= 1 && !it.Decor {
+				continue // keep the last content item; it gets truncated instead
+			}
+			if drop < 0 || it.Priority <= out[drop].Priority {
 				drop = i
 			}
+		}
+		if drop < 0 {
+			break
 		}
 		out = append(out[:drop], out[drop+1:]...)
 	}
@@ -71,33 +84,30 @@ func Fit(items []Item, sep string, width int) []Item {
 	return out
 }
 
+// truncate cuts the item to width cells, ending with "…". It cuts on grapheme
+// cluster boundaries using the same measure as Width, so emoji and flags are never split.
 func truncate(it Item, width int) Item {
-	budget := max(width-1, 0)
+	const tail = "…"
+	budget := max(width-runewidth.StringWidth(tail), 0)
 	var kept []Span
 	used := 0
 	for _, s := range it.Spans {
-		var b strings.Builder
-		cut := false
-		for _, r := range s.Text {
-			rw := runewidth.RuneWidth(r)
-			if used+rw > budget {
-				cut = true
-				break
-			}
-			b.WriteRune(r)
-			used += rw
+		w := runewidth.StringWidth(s.Text)
+		if used+w <= budget {
+			kept = append(kept, s)
+			used += w
+			continue
 		}
-		if b.Len() > 0 {
-			kept = append(kept, Span{Text: b.String(), Style: s.Style, Link: s.Link})
+		if cut := runewidth.Truncate(s.Text, budget-used, ""); cut != "" {
+			s.Text = cut
+			kept = append(kept, s)
 		}
-		if cut {
-			break
-		}
+		break
 	}
 	if len(kept) == 0 {
 		kept = []Span{{Style: it.Spans[0].Style}}
 	}
-	kept[len(kept)-1].Text += "…"
+	kept[len(kept)-1].Text += tail
 	it.Spans = kept
 	return it
 }

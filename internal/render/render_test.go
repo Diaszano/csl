@@ -70,3 +70,30 @@ func TestWriteDropsLinkWithControlChars(t *testing.T) {
 		t.Fatalf("%q", b.String())
 	}
 }
+
+func TestFitTruncatesGraphemes(t *testing.T) {
+	flags := Fit([]Item{it("🇧🇷🇧🇷🇧🇷🇧🇷", 0)}, " ", 7)
+	if got := flags[0].Spans[0].Text; got != "🇧🇷🇧🇷🇧🇷…" {
+		t.Fatalf("flag cut inside a cluster: %q", got)
+	}
+	warn := Fit([]Item{it("⚠️⚠️⚠️⚠️⚠️", 0)}, " ", 6)
+	if w := Width(warn, " "); w > 6 {
+		t.Fatalf("overflow: width %d: %q", w, warn[0].Spans[0].Text)
+	}
+}
+
+func TestFitDropsDecorBeforeLastContent(t *testing.T) {
+	prefix := Item{Spans: []Span{{Text: "▸"}}, Decor: true}
+	got := Fit([]Item{prefix, it("project-long", 0)}, " ", 5)
+	if len(got) != 1 || got[0].Decor || got[0].Spans[0].Text != "proj…" {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestFitKeepsDecorWhileContentRemains(t *testing.T) {
+	prefix := Item{Spans: []Span{{Text: "▸"}}, Decor: true}
+	got := Fit([]Item{prefix, it("aaaa", 0), it("bbbb", 0)}, " ", 7)
+	if len(got) != 2 || !got[0].Decor || got[1].Spans[0].Text != "aaaa" {
+		t.Fatalf("%+v", got)
+	}
+}
