@@ -1,9 +1,16 @@
 [tools]
 go = "1.27.4"
 goreleaser = "2.19.0"
-actionlint = "1.7.7"
+actionlint = "1.7.12"
+shellcheck = "0.12.0" # actionlint runs it on the workflow scripts
 
-# Same commands as .github/workflows/ci.yml.
+# .github/workflows/ci.yml runs these same tasks.
+[tasks.fmt-check]
+run = 'test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }'
+
+[tasks.tidy-check]
+run = "go mod tidy -diff"
+
 [tasks.vet]
 run = "go vet ./..."
 
@@ -31,4 +38,4 @@ description = "Local release dry run into dist/ (nothing is published)"
 run = "goreleaser release --snapshot --clean --skip=publish"
 
 [tasks.ci]
-depends = ["vet", "test", "lint"]
+depends = ["fmt-check", "tidy-check", "vet", "test", "lint"]

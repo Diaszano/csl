@@ -94,6 +94,10 @@ go test -run '^$' -bench . ./internal/app ./internal/gitinfo
 
 CI runs the tests on Linux, macOS and Windows, checks that the binary stays under 15 MB, and fails a pull request whose benchmarks regress by more than 20 %.
 
+With [mise](https://mise.jdx.dev) installed, `mise install` gets the pinned Go, GoReleaser, actionlint and shellcheck, and `mise run ci` runs what the CI `quality` job runs.
+
+Pull requests need a branch named `<type>/<kebab-case>` and [Conventional Commits](https://www.conventionalcommits.org/) in the title and in every commit. Each push to `main` runs semantic-release: a `feat` or `fix` since the last version cuts a new one, updates `CHANGELOG.md`, and GoReleaser adds the binaries to the release.
+
 ## License
 
 [MIT](LICENSE)

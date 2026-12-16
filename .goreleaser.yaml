@@ -34,23 +34,9 @@ archives:
 checksum:
   name_template: checksums.txt
 
+# semantic-release writes the notes and CHANGELOG.md
 changelog:
-  sort: asc
-  use: git
-  groups:
-    - title: Features
-      regexp: '^feat(\(.+\))?!?:'
-      order: 0
-    - title: Fixes
-      regexp: '^fix(\(.+\))?!?:'
-      order: 1
-    - title: Other
-      order: 999
-  filters:
-    exclude:
-      - '^docs:'
-      - '^test:'
-      - '^chore:'
+  disable: true
 
 homebrew_casks:
   - name: csl
@@ -85,3 +71,5 @@ release:
   github:
     owner: Diaszano
     name: csl
+  # The release already exists when GoReleaser runs: keep its notes, add the archives
+  mode: keep-existing

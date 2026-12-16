@@ -1,59 +1,142 @@
-name: ci
+name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
+# Job ids double as check names for a "main" ruleset (pr-checks, quality, test, bench);
+# renaming them, or giving them a `name:`, changes the names the ruleset has to require
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-      - run: go vet ./...
-      - run: go test ./... -count=1
-      - if: runner.os == 'Linux'
-        run: go test ./... -count=1 -race
-
-  size:
+  pr-checks:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - name: Checkout repository
+        uses: actions/checkout@v7
         with:
-          go-version-file: go.mod
-      - name: Static binary under 15 MB
+          fetch-depth: 0
+
+      # Untrusted PR data goes through env, never straight into the shell script
+      - name: Validate branch name
         env:
-          CGO_ENABLED: "0"
+          HEAD_REF: ${{ github.head_ref }}
         run: |
-          go build -trimpath -ldflags "-s -w" -o csl ./cmd/csl
+          set -euo pipefail
+          pattern='^(feat|fix|refactor|docs|test|chore|hotfix|ci|build|perf|style|revert)/[a-z0-9]+(-[a-z0-9]+)*$'
+          if [[ "$HEAD_REF" == dependabot/* || "$HEAD_REF" =~ $pattern ]]; then
+            echo "Branch \"$HEAD_REF\" is valid."
+          else
+            echo "::error::Invalid branch name \"$HEAD_REF\". Expected <type>/<kebab-case-description>, e.g. feat/add-segment."
+            exit 1
+          fi
+
+      - name: Validate PR title
+        uses: amannn/action-semantic-pull-request@v6
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Validate commit messages
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._-]+\))?!?: [^ ].*$'
+          bad=0
+          while IFS= read -r subject; do
+            if [[ ! "$subject" =~ $pattern || ${#subject} -gt 100 ]]; then
+              echo "::error::Not a Conventional Commit of at most 100 characters: $subject"
+              bad=1
+            fi
+          done < <(git log --no-merges --format=%s "$BASE_SHA..$HEAD_SHA")
+          exit "$bad"
+
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup project
+        uses: ./.github/actions/setup
+
+      - name: Check formatting
+        run: mise run fmt-check
+
+      - name: Check go.mod is tidy
+        run: mise run tidy-check
+
+      - name: Vet
+        run: mise run vet
+
+      - name: Lint workflows and release config
+        run: mise run lint
+
+      - name: Test
+        run: mise run race
+
+      - name: Build a static binary under 15 MB
+        run: |
+          mise run build
           size=$(stat -c %s csl)
           echo "csl is $size bytes"
           test "$size" -lt $((15 * 1024 * 1024))
 
+  # The binary ships for macOS and Windows too; Linux is covered by quality
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup project
+        uses: ./.github/actions/setup
+        with:
+          tools: go
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./... -count=1
+
   bench:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         shell: bash # -eo pipefail: a failing go test is not hidden by tee
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout repository
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v7
+
+      - name: Setup project
+        uses: ./.github/actions/setup
         with:
-          go-version-file: go.mod
+          tools: go
+
       - name: Benchmarks of base and change, in alternating rounds
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -65,5 +148,6 @@ jobs:
             (cd "$RUNNER_TEMP/base" && bench) | tee -a "$RUNNER_TEMP/base.txt"
             bench | tee -a "$RUNNER_TEMP/head.txt"
           done
+
       - name: Fail on a regression above 20%
         run: go run ./tools/benchcheck -base "$RUNNER_TEMP/base.txt" -head "$RUNNER_TEMP/head.txt" -max 1.20
