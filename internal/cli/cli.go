@@ -54,11 +54,13 @@ var commands map[string]command
 
 func init() {
 	commands = map[string]command{
-		"version": cmdVersion,
-		"init":    cmdInit,
-		"preview": cmdPreview,
-		"themes":  cmdThemes,
-		"presets": cmdPresets,
+		"version":   cmdVersion,
+		"init":      cmdInit,
+		"preview":   cmdPreview,
+		"themes":    cmdThemes,
+		"presets":   cmdPresets,
+		"install":   cmdInstall,
+		"uninstall": cmdUninstall,
 	}
 }
 
