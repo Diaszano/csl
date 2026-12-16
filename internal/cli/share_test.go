@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -136,6 +137,9 @@ func TestImportForceKeepsOlderBackupAndMode(t *testing.T) {
 	}
 	if !strings.Contains(te.out.String(), te.configPath()+".bak-1") {
 		t.Fatalf("backup not named: %q", te.out.String())
+	}
+	if runtime.GOOS == "windows" {
+		return // no permission bits to keep
 	}
 	for _, p := range []string{te.configPath(), te.configPath() + ".bak", te.configPath() + ".bak-1"} {
 		if fi, err := os.Stat(p); err != nil || fi.Mode().Perm() != 0o600 {

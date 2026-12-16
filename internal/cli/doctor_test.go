@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -101,7 +102,7 @@ func TestInstallOldQuotingNoPrompt(t *testing.T) {
 	te.Exe = filepath.Join(dir, "csl")
 	os.WriteFile(te.Exe, []byte("bin"), 0o755)
 	os.MkdirAll(filepath.Dir(te.settingsPath()), 0o755)
-	os.WriteFile(te.settingsPath(), []byte(`{"statusLine":{"type":"command","command":"\"`+te.Exe+`\""}}`), 0o644)
+	os.WriteFile(te.settingsPath(), []byte(`{"statusLine":{"type":"command","command":`+strconv.Quote(`"`+te.Exe+`"`)+`}}`), 0o644)
 	if code := Main([]string{"install"}, te.Env); code != 0 || strings.Contains(te.out.String(), "Replace") {
 		t.Fatal(code, te.out.String())
 	}

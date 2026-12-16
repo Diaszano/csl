@@ -12,6 +12,8 @@ import (
 	"github.com/mattn/go-runewidth"
 
 	"github.com/Diaszano/csl/internal/preset"
+
+	"github.com/Diaszano/csl/internal/settings"
 )
 
 type testEnv struct {
@@ -38,6 +40,9 @@ func newEnv(t *testing.T) *testEnv {
 	}
 	return te
 }
+
+// command is what install writes for a binary: the temp dir of a runner may need quoting.
+func (te *testEnv) command(exe string) string { return settings.Command(exe, te.GOOS) }
 
 func (te *testEnv) configPath() string {
 	return filepath.Join(te.home, ".config", "csl", "config.toml")
