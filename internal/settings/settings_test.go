@@ -206,7 +206,21 @@ func TestCommandQuotingAndWindows(t *testing.T) {
 	if got := Command("/usr/bin/csl", "darwin"); got != "/usr/bin/csl" {
 		t.Fatal(got)
 	}
-	if got := Command("/Users/a b/csl", "darwin"); got != `"/Users/a b/csl"` {
+	if got := Command("/Users/a b/csl", "darwin"); got != `'/Users/a b/csl'` {
+		t.Fatal(got)
+	}
+	if got := Command("/opt/it's $HOME/`x`/csl", "linux"); got != `'/opt/it'\''s $HOME/`+"`x`"+`/csl'` {
+		t.Fatal(got)
+	}
+	for _, c := range "$`'\"()&;|<>*?#~!\\[]{}= " {
+		if got := Command("/a"+string(c)+"b/csl", "linux"); !strings.HasPrefix(got, "'") {
+			t.Errorf("%q not quoted: %s", c, got)
+		}
+	}
+	if got := Command(`C:\Users\ana\bin\csl.exe`, "windows"); got != "C:/Users/ana/bin/csl.exe" {
+		t.Fatal(got)
+	}
+	if got := Command(`C:\a&b\csl.exe`, "windows"); got != `"C:/a&b/csl.exe"` {
 		t.Fatal(got)
 	}
 	if got := Command(`C:\Program Files\csl\csl.exe`, "windows"); got != `"C:/Program Files/csl/csl.exe"` {

@@ -74,3 +74,35 @@ func TestDoctorFromHomeChecksSettingsOnce(t *testing.T) {
 		t.Fatalf("%d statusLine lines:\n%s", n, te.out.String())
 	}
 }
+
+func TestDoctorRecognizesQuotedCommand(t *testing.T) {
+	te := newEnv(t)
+	dir := filepath.Join(t.TempDir(), "it's $x (1)")
+	os.MkdirAll(dir, 0o755)
+	te.Exe = filepath.Join(dir, "csl")
+	os.WriteFile(te.Exe, []byte("bin"), 0o755)
+	if code := Main([]string{"install"}, te.Env); code != 0 {
+		t.Fatal(code, te.err.String())
+	}
+	if got := statusLine(t, te.settingsPath())["command"]; got != "'"+strings.ReplaceAll(te.Exe, "'", `'\''`)+"'" {
+		t.Fatal(got)
+	}
+	te.out.Reset()
+	Main([]string{"doctor"}, te.Env)
+	if !strings.Contains(te.out.String(), "✓ statusLine") {
+		t.Fatal(te.out.String())
+	}
+}
+
+func TestInstallOldQuotingNoPrompt(t *testing.T) {
+	te := newEnv(t)
+	dir := filepath.Join(t.TempDir(), "a b")
+	os.MkdirAll(dir, 0o755)
+	te.Exe = filepath.Join(dir, "csl")
+	os.WriteFile(te.Exe, []byte("bin"), 0o755)
+	os.MkdirAll(filepath.Dir(te.settingsPath()), 0o755)
+	os.WriteFile(te.settingsPath(), []byte(`{"statusLine":{"type":"command","command":"\"`+te.Exe+`\""}}`), 0o644)
+	if code := Main([]string{"install"}, te.Env); code != 0 || strings.Contains(te.out.String(), "Replace") {
+		t.Fatal(code, te.out.String())
+	}
+}

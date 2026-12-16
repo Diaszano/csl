@@ -120,7 +120,12 @@ func checkInstall(e Env, path string, required bool, report func(mark, format st
 
 // isSelf reports whether a statusLine command is this binary (path, quoted path or bare name on PATH).
 func isSelf(e Env, command string) bool {
-	p := strings.Trim(strings.TrimSpace(command), `"`)
+	p := strings.TrimSpace(command)
+	if len(p) >= 2 && p[0] == '\'' && p[len(p)-1] == '\'' {
+		p = strings.ReplaceAll(p[1:len(p)-1], `'\''`, "'") // settings.Command's quoting
+	} else {
+		p = strings.Trim(p, `"`)
+	}
 	if p == "" || strings.ContainsAny(p, " \t") && !fileExists(p) {
 		return false
 	}

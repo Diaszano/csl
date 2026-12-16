@@ -44,16 +44,23 @@ func home(getenv func(string) string) string {
 	return getenv("USERPROFILE")
 }
 
-// Command is how settings.json should name the binary: forward slashes on Windows,
-// quoted when the path has spaces (Claude Code runs it through a shell).
+// Command is how settings.json should name the binary. Claude Code runs it through a
+// shell, so anything but a plain path is quoted: single quotes for a POSIX shell,
+// forward slashes and double quotes on Windows.
 func Command(exe, goos string) string {
 	if goos == "windows" {
 		exe = strings.ReplaceAll(exe, `\`, "/")
 	}
-	if strings.ContainsAny(exe, " \t") {
+	plain := strings.IndexFunc(exe, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("/._-+:@%,", r))
+	}) < 0
+	switch {
+	case plain:
+		return exe
+	case goos == "windows":
 		return `"` + exe + `"`
 	}
-	return exe
+	return "'" + strings.ReplaceAll(exe, "'", `'\''`) + "'"
 }
 
 type pair struct {

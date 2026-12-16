@@ -35,7 +35,7 @@ func cmdInstall(args []string, e Env) int {
 			Command string `json:"command"`
 		}
 		json.Unmarshal(cur, &old)
-		if old.Command != command && !*yes {
+		if old.Command != command && !isSelf(e, old.Command) && !*yes {
 			fmt.Fprintf(e.Stdout, "%s already has a statusLine:\n  %s\nReplace it? [y/N] ", path, cur)
 			ans, _ := bufio.NewReader(e.Stdin).ReadString('\n')
 			if a := strings.ToLower(strings.TrimSpace(ans)); a != "y" && a != "yes" {
