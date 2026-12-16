@@ -41,6 +41,5 @@ func init() {
 	Register("prefix", "{value}", buildText)
 	Register("separator", "{value}", buildText)
 	Register("group", "", buildGroup)
-	// git is implemented in phase 2; until then it is always hidden so presets validate.
-	Register("git", "", func(*Context, *config.Segment) (Result, bool) { return Result{}, false })
+	Register("git", "", buildGit)
 }

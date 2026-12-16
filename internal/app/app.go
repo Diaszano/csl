@@ -6,13 +6,60 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/Diaszano/csl/internal/cache"
 	"github.com/Diaszano/csl/internal/config"
+	"github.com/Diaszano/csl/internal/gitinfo"
 	"github.com/Diaszano/csl/internal/input"
 	"github.com/Diaszano/csl/internal/preset"
 	"github.com/Diaszano/csl/internal/render"
 	"github.com/Diaszano/csl/internal/segment"
 	"github.com/Diaszano/csl/internal/theme"
 )
+
+// Spawn starts the detached git refresher; tests replace it.
+var Spawn = gitinfo.Spawn
+
+// gitTTL is how long a computed git status is reused without checking the repo again.
+const gitTTL = 5 * time.Second
+
+func usesGit(cfg *config.Config) bool {
+	var walk func([]config.Segment) bool
+	walk = func(segs []config.Segment) bool {
+		for i := range segs {
+			if segs[i].Type == "git" || walk(segs[i].Children) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, l := range cfg.Lines {
+		if walk(l.Segments) {
+			return true
+		}
+	}
+	return false
+}
+
+func fetchGit(cfg *config.Config, in *input.Session, env func(string) string, now time.Time) *gitinfo.Status {
+	dir, ok := in.Str("workspace.current_dir")
+	if !ok {
+		dir, _ = in.Str("cwd")
+	}
+	cdir := cache.Dir(env)
+	st, ok := gitinfo.Fetch(dir, gitinfo.Options{
+		CacheDir:   cdir,
+		Timeout:    time.Duration(max(cfg.TimeoutMS, 1)) * time.Millisecond,
+		TTL:        gitTTL,
+		Background: cfg.Git.BackgroundRefresh == nil || *cfg.Git.BackgroundRefresh,
+		Spawn:      Spawn,
+		Now:        now,
+	})
+	if !ok {
+		return nil
+	}
+	cache.Prune(cdir, now)
+	return &st
+}
 
 // Render builds the status line: one output line per config line that has something
 // to show, joined by "\n" with no trailing newline.
@@ -23,6 +70,9 @@ func Render(cfg *config.Config, in *input.Session, env func(string) string, now 
 	}
 	mode := theme.DetectMode(cfg.ColorMode, env)
 	c := &segment.Context{In: in, Theme: th, Bar: cfg.Bar, Now: now, Env: env}
+	if usesGit(cfg) {
+		c.Git = fetchGit(cfg, in, env, now)
+	}
 
 	width := 0 // 0 = no truncation (COLUMNS unknown)
 	if cols, err := strconv.Atoi(env("COLUMNS")); err == nil && cols > 0 {

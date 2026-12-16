@@ -5,7 +5,8 @@ theme = "catppuccin-mocha"
 segments = [
   { type = "prefix", text = "▸", style = "purple" },
   { type = "dir", style = "bold blue" },
-  { type = "git", style = "green", show = ["dirty", "branch"] },
+  { type = "git", style = "green", show = ["dirty", "branch"], open = "(", close = ")", punct_style = "muted",
+    value_styles = { dirty = "yellow", clean = "yellow" } },
   { type = "model", style = "bold purple" },
   { type = "group", glue = true, open = "(", close = ")", sep = " | ", punct_style = "muted", children = [
       { type = "effort", style = "italic text" },

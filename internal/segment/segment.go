@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"github.com/Diaszano/csl/internal/config"
+	"github.com/Diaszano/csl/internal/gitinfo"
 	"github.com/Diaszano/csl/internal/input"
 	"github.com/Diaszano/csl/internal/render"
 	"github.com/Diaszano/csl/internal/theme"
@@ -20,6 +21,7 @@ type Context struct {
 	Bar   config.Bar
 	Now   time.Time
 	Env   func(string) string
+	Git   *gitinfo.Status // nil when no git segment is configured or the dir is not a repo
 }
 
 // Result is what a Builder returns. Vals feed the Format placeholders ("value" at least).
@@ -153,7 +155,7 @@ func Render(c *Context, s *config.Segment) (item render.Item, ok bool) {
 		txt = s.Icon + " " + txt
 	}
 	link := s.Link
-	if link == "auto" {
+	if link == "auto" || (link == "" && c.Env != nil && c.Env("FORCE_HYPERLINK") == "1") {
 		link = r.Link
 	}
 	item.Spans = []render.Span{{Text: txt, Style: c.style(pickStyle(s, r)), Link: link}}

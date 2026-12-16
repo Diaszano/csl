@@ -9,6 +9,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	git "github.com/go-git/go-git/v5"
+	"github.com/go-git/go-git/v5/plumbing/object"
 )
 
 func TestRunUsesDefaultWhenConfigMissing(t *testing.T) {
@@ -111,5 +114,74 @@ func TestBinaryMatchesScript(t *testing.T) {
 	want, _ := os.ReadFile("../../testdata/golden/catppuccin-3l/full.txt")
 	if err != nil || !bytes.Equal(got, want) {
 		t.Fatalf("%v\n got %q\nwant %q", err, got, want)
+	}
+}
+
+type panicReader struct{}
+
+func (panicReader) Read([]byte) (int, error) { panic("boom") }
+
+func TestRunRecoversPanic(t *testing.T) {
+	env := func(k string) string {
+		if k == "CSL_CONFIG" {
+			return "/nonexistent"
+		}
+		return ""
+	}
+	if code := run(panicReader{}, false, io.Discard, io.Discard, env, time.Unix(0, 0)); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+}
+
+func TestBinaryGitRefresh(t *testing.T) {
+	if testing.Short() {
+		t.Skip()
+	}
+	tmp := t.TempDir()
+	bin := filepath.Join(tmp, "csl")
+	build := exec.Command("go", "build", "-o", bin, ".")
+	build.Env = append(os.Environ(), "CGO_ENABLED=0")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatal(string(out))
+	}
+	repo := filepath.Join(tmp, "repo")
+	r, err := git.PlainInit(repo, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(repo, "a.txt"), []byte("a"), 0o644)
+	w, _ := r.Worktree()
+	w.Add("a.txt")
+	if _, err := w.Commit("init", &git.CommitOptions{Author: &object.Signature{Name: "t", Email: "t@example.com"}}); err != nil {
+		t.Fatal(err)
+	}
+	cfgPath, cacheDir := filepath.Join(tmp, "c.toml"), filepath.Join(tmp, "cache")
+	// timeout_ms = 1: the inline status always times out, so the detached refresher must fill the cache.
+	os.WriteFile(cfgPath, []byte("version = 1\ncolor_mode = \"none\"\ntimeout_ms = 1\n[[line]]\nsegments = [ { type = \"git\" } ]\n"), 0o644)
+	render := func() string {
+		cmd := exec.Command(bin)
+		cmd.Env = []string{"CSL_CONFIG=" + cfgPath, "CSL_CACHE_DIR=" + cacheDir, "PATH=" + os.Getenv("PATH")}
+		cmd.Stdin = strings.NewReader(`{"workspace":{"current_dir":"` + filepath.ToSlash(repo) + `"}}`)
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(out)
+	}
+	if got := render(); got != "master" {
+		t.Fatalf("first render %q", got)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if m, _ := filepath.Glob(filepath.Join(cacheDir, "git-*.json")); len(m) == 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("refresher never wrote the cache")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if got := render(); got != "✓ master" {
+		t.Fatalf("second render %q", got)
 	}
 }

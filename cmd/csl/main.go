@@ -8,17 +8,25 @@ import (
 	"io/fs"
 	"os"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/Diaszano/csl/internal/app"
+	"github.com/Diaszano/csl/internal/cache"
 	"github.com/Diaszano/csl/internal/config"
+	"github.com/Diaszano/csl/internal/gitinfo"
 	"github.com/Diaszano/csl/internal/input"
 	"github.com/Diaszano/csl/internal/preset"
 	"github.com/Diaszano/csl/internal/segment"
 )
 
 func main() {
+	// Internal: the detached git refresher started by a render that timed out.
+	if len(os.Args) == 3 && os.Args[1] == "__git-refresh" {
+		gitinfo.Refresh(os.Args[2], cache.Dir(os.Getenv), time.Now)
+		return
+	}
 	fi, err := os.Stdin.Stat()
 	isTTY := err == nil && fi.Mode()&os.ModeCharDevice != 0
 	os.Exit(run(os.Stdin, isTTY, os.Stdout, os.Stderr, os.Getenv, time.Now()))
@@ -26,7 +34,12 @@ func main() {
 
 // run always returns 0: Claude Code shows nothing for a non-zero exit, and a broken
 // config must never blank the bar. Problems go to stderr only with CSL_DEBUG=1.
-func run(stdin io.Reader, stdinIsTTY bool, stdout, stderr io.Writer, getenv func(string) string, now time.Time) int {
+func run(stdin io.Reader, stdinIsTTY bool, stdout, stderr io.Writer, getenv func(string) string, now time.Time) (code int) {
+	defer func() {
+		if r := recover(); r != nil {
+			code = 0
+		}
+	}()
 	if stdinIsTTY {
 		fmt.Fprintf(stdout, "csl: status line for Claude Code\n"+
 			"Set it in ~/.claude/settings.json: \"statusLine\": {\"type\": \"command\", \"command\": \"csl\"}\n"+
@@ -50,18 +63,31 @@ func run(stdin io.Reader, stdinIsTTY bool, stdout, stderr io.Writer, getenv func
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
+		defer func() {
+			if r := recover(); r != nil {
+				logf("input: panic: %v", r)
+			}
+		}()
 		t := time.Now()
 		session = input.Decode(stdin)
 		inDur = time.Since(t)
 	}()
 	go func() {
 		defer wg.Done()
+		defer func() {
+			if r := recover(); r != nil {
+				cfgErr = fmt.Errorf("panic: %v", r)
+			}
+		}()
 		t := time.Now()
 		cfg, cfgErr = loadConfig(getenv)
 		cfgDur = time.Since(t)
 	}()
 	wg.Wait()
 
+	if session == nil {
+		session = input.Decode(strings.NewReader(""))
+	}
 	if cfgErr != nil {
 		logf("config: %v (using preset %s)", cfgErr, preset.Default)
 		cfg, _ = loadDefault()

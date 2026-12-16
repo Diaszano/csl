@@ -10,20 +10,26 @@ import (
 )
 
 type Config struct {
-	Version   int    `toml:"version"`
-	Theme     string `toml:"theme"`
-	ColorMode string `toml:"color_mode"`
-	TimeoutMS int    `toml:"timeout_ms"`
-	Separator string `toml:"separator"`
-	Padding   int    `toml:"padding"`
-	Bar       Bar    `toml:"bar"`
-	Lines     []Line `toml:"line"`
+	Version   int        `toml:"version"`
+	Theme     string     `toml:"theme"`
+	ColorMode string     `toml:"color_mode"`
+	TimeoutMS int        `toml:"timeout_ms"`
+	Separator string     `toml:"separator"`
+	Padding   int        `toml:"padding"`
+	Bar       Bar        `toml:"bar"`
+	Git       GitOptions `toml:"git"`
+	Lines     []Line     `toml:"line"`
 }
 
 type Bar struct {
 	Width  int    `toml:"width"`
 	Filled string `toml:"filled"`
 	Empty  string `toml:"empty"`
+}
+
+// GitOptions tune the git segment's provider.
+type GitOptions struct {
+	BackgroundRefresh *bool `toml:"background_refresh"` // nil means on
 }
 
 type Line struct {
