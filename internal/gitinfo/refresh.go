@@ -5,6 +5,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Diaszano/csl/internal/cache"
@@ -26,10 +28,15 @@ func Refresh(root, cacheDir string, now func() time.Time) error {
 		return err
 	}
 	lock := filepath.Join(cacheDir, name+".lock")
-	if !acquire(lock, now()) {
+	token, ok := acquire(lock, now())
+	if !ok {
 		return nil
 	}
-	defer os.Remove(lock)
+	defer func() { // only our own lock: after a takeover it belongs to another refresher
+		if b, err := os.ReadFile(lock); err == nil && string(b) == token {
+			os.Remove(lock)
+		}
+	}()
 
 	key := r.Key() // read before computing: a change during the run invalidates the entry
 	ctx, cancel := context.WithTimeout(context.Background(), refreshLimit)
@@ -45,19 +52,37 @@ func Refresh(root, cacheDir string, now func() time.Time) error {
 	return err
 }
 
-func acquire(lock string, now time.Time) bool {
+// acquire creates the lock and returns the token written into it.
+func acquire(lock string, now time.Time) (string, bool) {
+	token := strconv.Itoa(os.Getpid()) + "-" + strconv.FormatInt(time.Now().UnixNano(), 36)
 	for try := 0; try < 2; try++ {
 		f, err := os.OpenFile(lock, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 		if err == nil {
+			_, err = f.WriteString(token)
 			f.Close()
-			return true
+			return token, err == nil
 		}
-		if lockHeld(lock, now) {
-			return false
+		if lockHeld(lock, now) || !steal(lock, now) {
+			return "", false
 		}
-		os.Remove(lock) // orphan
 	}
-	return false
+	return "", false
+}
+
+// steal removes an orphaned lock. Two refreshers can both see the same orphan: the rename
+// lets only one take it, and a lock that turns out to be fresh (the other one already
+// replaced the orphan) is put back.
+func steal(lock string, now time.Time) bool {
+	tmp := lock + ".stale-" + strconv.Itoa(os.Getpid())
+	if os.Rename(lock, tmp) != nil {
+		return false
+	}
+	defer os.Remove(tmp)
+	if lockHeld(tmp, now) {
+		os.Link(tmp, lock) // fails if a new lock exists already, which is fine
+		return false
+	}
+	return true
 }
 
 // Spawn starts `<this binary> __git-refresh <root>` detached from the render, so Claude Code
@@ -67,9 +92,20 @@ func Spawn(root string) {
 	if err != nil {
 		return
 	}
-	cmd := exec.Command(exe, "__git-refresh", root)
+	cmd := refreshCommand(exe, root)
+	if cmd == nil {
+		return
+	}
 	cmd.SysProcAttr = detached()
 	if cmd.Start() == nil {
 		cmd.Process.Release()
 	}
+}
+
+// refreshCommand is nil for a Go test binary: re-running it would run the tests again.
+func refreshCommand(exe, root string) *exec.Cmd {
+	if strings.HasSuffix(strings.TrimSuffix(exe, ".exe"), ".test") {
+		return nil
+	}
+	return exec.Command(exe, "__git-refresh", root)
 }

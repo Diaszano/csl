@@ -12,7 +12,8 @@ import (
 )
 
 // lockTTL: a younger lock means a refresher is running; an older one is orphaned.
-const lockTTL = 60 * time.Second
+// It must outlast refreshLimit, or a refresher still at work would look orphaned.
+const lockTTL = refreshLimit + 30*time.Second
 
 type entry struct {
 	Key    string        `json:"key"`

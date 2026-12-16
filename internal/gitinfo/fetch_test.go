@@ -236,3 +236,47 @@ func TestRefreshStoresFailure(t *testing.T) {
 		t.Fatalf("entry %+v", e)
 	}
 }
+
+func TestRefreshLeavesALockItNoLongerOwns(t *testing.T) {
+	dir, cdir := initRepo(t), t.TempDir()
+	r, _ := FindRepo(dir)
+	lock := filepath.Join(cdir, base(r.Root)+".lock")
+	// Another refresher took the lock over while this one was computing.
+	stub(t, func(context.Context) (Status, error) {
+		os.WriteFile(lock, []byte("someone else"), 0o644)
+		return Status{Known: true}, nil
+	})
+	Refresh(dir, cdir, time.Now)
+	if b, _ := os.ReadFile(lock); string(b) != "someone else" {
+		t.Fatalf("foreign lock removed or changed: %q", b)
+	}
+}
+
+func TestLockOutlivesTheRefreshLimit(t *testing.T) {
+	if lockTTL <= refreshLimit {
+		t.Fatalf("a refresher still inside its %v limit would look orphaned after %v", refreshLimit, lockTTL)
+	}
+}
+
+func TestAcquireDoesNotStealAFreshLock(t *testing.T) {
+	lock := filepath.Join(t.TempDir(), "x.lock")
+	os.WriteFile(lock, []byte("live"), 0o644)
+	// The caller judged it orphaned from an old stat; by now it is a live lock again.
+	if steal(lock, time.Now()) {
+		t.Fatal("stole a live lock")
+	}
+	if b, _ := os.ReadFile(lock); string(b) != "live" {
+		t.Fatalf("live lock lost: %q", b)
+	}
+}
+
+func TestRefreshCommandRefusesTestBinaries(t *testing.T) {
+	for _, exe := range []string{"/tmp/go-build1/gitinfo.test", `C:\t\csl.test.exe`} {
+		if refreshCommand(exe, "/repo") != nil {
+			t.Errorf("%s would re-run the test binary", exe)
+		}
+	}
+	if c := refreshCommand("/usr/local/bin/csl", "/repo"); c == nil || c.Args[1] != "__git-refresh" || c.Args[2] != "/repo" {
+		t.Fatalf("%v", c)
+	}
+}
