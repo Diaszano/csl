@@ -61,6 +61,8 @@ func init() {
 		"presets":   cmdPresets,
 		"install":   cmdInstall,
 		"uninstall": cmdUninstall,
+		"export":    cmdExport,
+		"import":    cmdImport,
 	}
 }
 
