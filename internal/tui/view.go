@@ -84,10 +84,11 @@ func (m Model) listView() string {
 				row += " " + dim.Render(sg.Style)
 			}
 			if m.line == l && m.seg == s {
-				row = cursor.Render("  "+sg.Type) + " " + dim.Render(sg.Style)
+				mark := " "
 				if m.mode == modeList {
-					row = "▸" + row[1:]
+					mark = "▸"
 				}
+				row = mark + cursor.Render(" "+sg.Type) + " " + dim.Render(sg.Style)
 			}
 			b.WriteString(row + "\n")
 		}

@@ -1,9 +1,12 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -44,8 +47,11 @@ func (m Model) requestQuit() (tea.Model, tea.Cmd) {
 }
 
 func (m Model) confirmText() string {
+	if m.confirm == confirmPreset {
+		return "Load the next preset and discard your unsaved changes? (y/n)"
+	}
 	if m.confirm == confirmSave {
-		return fmt.Sprintf("Comments in %s will be lost; a backup goes to %s.bak. Save? (y/n)", m.path, filepath.Base(m.path))
+		return fmt.Sprintf("Comments in %s will be lost; the current file is kept as a .bak backup. Save? (y/n)", m.path)
 	}
 	extra := ""
 	if m.needsWarning() {
@@ -58,6 +64,10 @@ func (m Model) updateConfirm(k string) (tea.Model, tea.Cmd) {
 	switch k {
 	case "y", "Y":
 		m.mode = m.prevMode
+		if m.confirm == confirmPreset {
+			m.nextPreset()
+			return m, nil
+		}
 		ok := m.save()
 		if m.confirm == confirmQuit && ok {
 			return m, tea.Quit
@@ -85,6 +95,32 @@ func (m *Model) save() bool {
 	return true
 }
 
+// backup writes name, or name-YYYYMMDD-HHMMSS(-N) when name exists: a backup is never overwritten.
+func backup(name string, data []byte, mode os.FileMode) error {
+	stamp := name + "-" + time.Now().Format("20060102-150405")
+	for i := 0; i < 100; i++ {
+		p := name
+		if i == 1 {
+			p = stamp
+		} else if i > 1 {
+			p = fmt.Sprintf("%s-%d", stamp, i)
+		}
+		f, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+		if errors.Is(err, fs.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		_, err = f.Write(data)
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+		return err
+	}
+	return errors.New("too many backups of " + name)
+}
+
 func (m *Model) write() error {
 	if err := segment.Validate(m.cfg); err != nil {
 		return err
@@ -97,8 +133,12 @@ func (m *Model) write() error {
 	if r, err := filepath.EvalSymlinks(m.path); err == nil {
 		target = r
 	}
+	mode := os.FileMode(0o644)
+	if fi, err := os.Stat(target); err == nil {
+		mode = fi.Mode().Perm()
+	}
 	if old, err := os.ReadFile(target); err == nil && !m.savedOnce {
-		if err := os.WriteFile(m.path+".bak", old, 0o644); err != nil {
+		if err := backup(m.path+".bak", old, mode); err != nil {
 			return err
 		}
 	}
@@ -115,7 +155,7 @@ func (m *Model) write() error {
 		werr = cerr
 	}
 	if werr == nil {
-		werr = os.Chmod(f.Name(), 0o644)
+		werr = os.Chmod(f.Name(), mode)
 	}
 	if werr == nil {
 		werr = os.Rename(f.Name(), target)

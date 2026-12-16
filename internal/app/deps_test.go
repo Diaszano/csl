@@ -15,7 +15,7 @@ func TestRenderPathHasNoTUIDeps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(out), "charmbracelet") {
+	if strings.Contains(string(out), "charmbracelet") || strings.Contains(string(out), "charm.land") {
 		t.Fatal("internal/app depends on charmbracelet packages")
 	}
 }

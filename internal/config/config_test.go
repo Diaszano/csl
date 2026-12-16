@@ -110,3 +110,20 @@ func TestEncodeKeepsWhenAndChildren(t *testing.T) {
 		t.Fatalf("%v\n%s", err, out)
 	}
 }
+
+func TestEncodeKeepsExplicitZeroPointers(t *testing.T) {
+	src := "version = 1\n[[line]]\nsegments = [ { type = \"cost\", decimals = 0, when = { field = \"x\", gt = 0.0, lt = 0.0, gte = 0.0, lte = 0.0 } } ]\n"
+	a, err := Parse([]byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _ := Encode(a)
+	c, err := Parse(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := c.Lines[0].Segments[0]
+	if s.Decimals == nil || s.When.Gt == nil || s.When.Lt == nil || s.When.Gte == nil || s.When.Lte == nil {
+		t.Fatalf("zero pointers dropped:\n%s", out)
+	}
+}

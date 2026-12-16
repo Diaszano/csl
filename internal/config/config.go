@@ -54,7 +54,7 @@ type Segment struct {
 	Sep        string `toml:"sep,omitempty"`
 	PunctStyle string `toml:"punct_style,omitempty"`
 
-	Decimals *int `toml:"decimals,omitzero"`
+	Decimals *int `toml:"decimals,omitempty"`
 	N        int  `toml:"n,omitzero"`
 	Priority int  `toml:"priority,omitzero"`
 	Glue     bool `toml:"glue,omitempty"`
@@ -72,10 +72,10 @@ type When struct {
 	Field  string   `toml:"field,omitempty"` // JSON input path, e.g. "context_window.used_percentage"
 	Eq     any      `toml:"eq,omitempty"`
 	Ne     any      `toml:"ne,omitempty"`
-	Gt     *float64 `toml:"gt,omitzero"`
-	Gte    *float64 `toml:"gte,omitzero"`
-	Lt     *float64 `toml:"lt,omitzero"`
-	Lte    *float64 `toml:"lte,omitzero"`
+	Gt     *float64 `toml:"gt,omitempty"`
+	Gte    *float64 `toml:"gte,omitempty"`
+	Lt     *float64 `toml:"lt,omitempty"`
+	Lte    *float64 `toml:"lte,omitempty"`
 	Exists *bool    `toml:"exists,omitempty"`
 	Any    []When   `toml:"any,omitempty"`
 	All    []When   `toml:"all,omitempty"`

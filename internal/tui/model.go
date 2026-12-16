@@ -41,6 +41,7 @@ type confirmKind int
 const (
 	confirmSave confirmKind = iota
 	confirmQuit
+	confirmPreset
 )
 
 // Model is the whole builder state. The config being edited is the only source of truth;
@@ -134,17 +135,10 @@ func (m Model) updateGlobal(k string) (tea.Model, tea.Cmd) {
 		m.cfg.Theme = names[(i+1)%len(names)]
 		m.dirty = true
 	case "p":
-		names := preset.Names()
-		m.presetIdx = (m.presetIdx + 1) % len(names)
-		if cfg, err := app.LoadPreset(names[m.presetIdx]); err == nil {
-			m.cfg = cfg
-			m.line, m.seg, m.mode = 0, -1, modeList
-			if len(cfg.Lines) > 0 && len(cfg.Lines[0].Segments) > 0 {
-				m.seg = 0
-			}
-			m.dirty = true
-			m.status = "loaded preset " + names[m.presetIdx]
+		if m.dirty {
+			return m.ask(confirmPreset), nil
 		}
+		m.nextPreset()
 	case "s":
 		m.scenario = (m.scenario + 1) % len(preset.SampleNames())
 	case "+", "=":
@@ -157,6 +151,21 @@ func (m Model) updateGlobal(k string) (tea.Model, tea.Cmd) {
 		return m.requestQuit()
 	}
 	return m, nil
+}
+
+// nextPreset replaces the whole config with the next built-in preset.
+func (m *Model) nextPreset() {
+	names := preset.Names()
+	m.presetIdx = (m.presetIdx + 1) % len(names)
+	if cfg, err := app.LoadPreset(names[m.presetIdx]); err == nil {
+		m.cfg = cfg
+		m.line, m.seg, m.mode = 0, -1, modeList
+		if len(cfg.Lines) > 0 && len(cfg.Lines[0].Segments) > 0 {
+			m.seg = 0
+		}
+		m.dirty = true
+		m.status = "loaded preset " + names[m.presetIdx]
+	}
 }
 
 // presetName is the last preset loaded with p ("" if none).

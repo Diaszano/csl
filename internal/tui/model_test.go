@@ -194,7 +194,7 @@ func TestCycleThemePresetScenarioWidth(t *testing.T) {
 	if m.cfg.Theme == old || !m.Dirty() {
 		t.Fatal("theme not cycled")
 	}
-	m, _ = send(t, m, "p")
+	m, _ = send(t, m, "p", "y") // dirty after the theme change: p asks first
 	if m.presetName() == "" {
 		t.Fatal("no preset")
 	}
@@ -253,5 +253,33 @@ func TestDefaultScenarioIsFull(t *testing.T) {
 	m := newModel(t, "minimal")
 	if preset.SampleNames()[m.scenario] != "full" {
 		t.Fatal(preset.SampleNames()[m.scenario])
+	}
+}
+
+func TestViewHasNoBrokenEscapes(t *testing.T) {
+	m := newModel(t, "catppuccin-3l")
+	for _, keys := range [][]string{nil, {"tab"}, {"down"}} {
+		mm, _ := send(t, m, keys...)
+		if regexp.MustCompile(`(^|[^\x1b])\[[0-9;]*m`).MatchString(mm.render()) {
+			t.Fatalf("raw SGR without ESC after %v", keys)
+		}
+	}
+}
+
+func TestPresetAsksWhenDirty(t *testing.T) {
+	m := newModel(t, "minimal")
+	m, _ = send(t, m, "d")
+	n := len(m.cfg.Lines[0].Segments)
+	m, _ = send(t, m, "p")
+	if m.mode != modeConfirm {
+		t.Fatal("preset replaced the edits without asking")
+	}
+	m, _ = send(t, m, "n")
+	if len(m.cfg.Lines[0].Segments) != n || m.presetName() != "" {
+		t.Fatal("n loaded the preset")
+	}
+	m, _ = send(t, m, "p", "y")
+	if m.presetName() == "" {
+		t.Fatal("y did not load the preset")
 	}
 }

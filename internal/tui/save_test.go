@@ -137,3 +137,26 @@ func TestSavedFileParses(t *testing.T) {
 }
 
 var fixedNow = time.Unix(1796990000, 0)
+
+func TestSaveKeepsExistingBackup(t *testing.T) {
+	m := dirtyModel(t)
+	os.WriteFile(m.path, []byte("orig"), 0o600)
+	os.WriteFile(m.path+".bak", []byte("mine"), 0o644)
+	m, _ = send(t, m, "ctrl+s", "y")
+	if bak, _ := os.ReadFile(m.path + ".bak"); string(bak) != "mine" {
+		t.Fatalf("user backup overwritten: %q", bak)
+	}
+	found := false
+	matches, _ := filepath.Glob(m.path + ".bak-*")
+	for _, p := range matches {
+		if b, _ := os.ReadFile(p); string(b) == "orig" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("original not backed up: %v", matches)
+	}
+	if fi, _ := os.Stat(m.path); fi.Mode().Perm() != 0o600 {
+		t.Fatalf("mode %v", fi.Mode())
+	}
+}
