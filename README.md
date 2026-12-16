@@ -93,3 +93,7 @@ go test -run '^$' -bench . ./internal/app ./internal/gitinfo
 ```
 
 CI runs the tests on Linux, macOS and Windows, checks that the binary stays under 15 MB, and fails a pull request whose benchmarks regress by more than 20 %.
+
+## License
+
+[MIT](LICENSE)
