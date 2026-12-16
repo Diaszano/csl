@@ -56,11 +56,11 @@ homebrew_casks:
     repository:
       owner: Diaszano
       name: homebrew-tap
-      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+      token: '{{ envOrDefault "HOMEBREW_TAP_TOKEN" "" }}'
     homepage: https://github.com/Diaszano/csl
     description: Fast status line for Claude Code, with a terminal builder
     # No tap token (forks, local runs): build everything, skip the tap push.
-    skip_upload: '{{ if .Env.HOMEBREW_TAP_TOKEN }}false{{ else }}true{{ end }}'
+    skip_upload: '{{ if envOrDefault "HOMEBREW_TAP_TOKEN" "" }}false{{ else }}true{{ end }}'
     # Unsigned binary: drop the quarantine flag so Gatekeeper does not block it.
     hooks:
       post:
