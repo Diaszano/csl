@@ -159,3 +159,44 @@ func TestNarrowTerminalNeverLeavesLoneDecor(t *testing.T) {
 		}
 	}
 }
+
+// The embedded "full" sample carries the v1.x fields so `csl preview` can show them.
+func TestV1xSegmentsOnSample(t *testing.T) {
+	cfg, err := ParseConfig([]byte(`version = 1
+color_mode = "none"
+[[line]]
+segments = [
+  { type = "added_dirs" },
+  { type = "prompt_cache", icon = "cache" },
+  { type = "user", format = "{value}@" },
+  { type = "rotator", interval = 10, glue = true, children = [
+    { type = "agent" },
+    { type = "model" },
+    { type = "version" },
+  ] },
+]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sample, err := preset.Sample("full")
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := func(k string) string {
+		if k == "USER" {
+			return "ana"
+		}
+		return ""
+	}
+	// agent is hidden in the sample, so the rotator cycles model, version every 10s.
+	for sec, want := range map[int64]string{
+		1796990000: "+2 dirs cache warm 87% 4m 10s ana@Opus 5.5",
+		1796990010: "+2 dirs cache warm 87% 4m 10s ana@v2.1.90",
+	} {
+		got := string(Render(cfg, input.Decode(bytes.NewReader(sample)), env, time.Unix(sec, 0)))
+		if got != want {
+			t.Errorf("t=%d:\n got %q\nwant %q", sec, got, want)
+		}
+	}
+}
