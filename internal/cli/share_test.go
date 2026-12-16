@@ -100,3 +100,15 @@ func TestExportWithoutConfigUsesDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestImportFlagAfterString(t *testing.T) {
+	te := newEnv(t)
+	Main([]string{"init"}, te.Env)
+	min, _ := preset.Config("minimal")
+	if code := Main([]string{"import", Encode(min), "--force"}, te.Env); code != 0 {
+		t.Fatal(code, te.err.String())
+	}
+	if got, _ := os.ReadFile(te.configPath()); !bytes.Equal(got, min) {
+		t.Fatal("not imported")
+	}
+}

@@ -67,7 +67,16 @@ func cmdExport(_ []string, e Env) int {
 func cmdImport(args []string, e Env) int {
 	fs := flags("import", e)
 	force := fs.Bool("force", false, "replace the current config (kept as config.toml.bak)")
-	if fs.Parse(args) != nil {
+	// flag stops at the first positional argument; put flags first so "import <s> --force" works.
+	var opts, rest []string
+	for _, a := range args {
+		if strings.HasPrefix(a, "-") {
+			opts = append(opts, a)
+		} else {
+			rest = append(rest, a)
+		}
+	}
+	if fs.Parse(append(opts, rest...)) != nil {
 		return 2
 	}
 	if fs.NArg() == 0 {

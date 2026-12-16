@@ -176,6 +176,28 @@ func marshal(v any) ([]byte, error) {
 	return bytes.TrimSpace(b.Bytes()), nil
 }
 
+// writeBackup never overwrites an older backup: a second run in the same second gets "-1", "-2"...
+func writeBackup(name string, data []byte, mode fs.FileMode) (string, error) {
+	for i := 0; ; i++ {
+		p := name
+		if i > 0 {
+			p = fmt.Sprintf("%s-%d", name, i)
+		}
+		f, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+		if errors.Is(err, fs.ErrExist) && i < 100 {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		_, err = f.Write(data)
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+		return p, err
+	}
+}
+
 func save(path string, pairs []pair, orig []byte, mode fs.FileMode, existed bool, now time.Time) (string, error) {
 	var raw bytes.Buffer
 	raw.WriteByte('{')
@@ -200,12 +222,17 @@ func save(path string, pairs []pair, orig []byte, mode fs.FileMode, existed bool
 	}
 	backup := ""
 	if existed {
-		backup = path + ".csl-backup-" + now.Format("20060102-150405")
-		if err := os.WriteFile(backup, orig, mode); err != nil {
+		var err error
+		if backup, err = writeBackup(path+".csl-backup-"+now.Format("20060102-150405"), orig, mode); err != nil {
 			return "", err
 		}
 	}
-	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	// Write through a symlink (dotfiles managers): replace the target, keep the link.
+	target := path
+	if r, err := filepath.EvalSymlinks(path); err == nil {
+		target = r
+	}
+	f, err := os.CreateTemp(filepath.Dir(target), filepath.Base(target)+".*.tmp")
 	if err != nil {
 		return "", err
 	}
@@ -217,7 +244,7 @@ func save(path string, pairs []pair, orig []byte, mode fs.FileMode, existed bool
 		werr = os.Chmod(f.Name(), mode)
 	}
 	if werr == nil {
-		werr = os.Rename(f.Name(), path)
+		werr = os.Rename(f.Name(), target)
 	}
 	if werr != nil {
 		os.Remove(f.Name())

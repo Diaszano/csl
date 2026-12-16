@@ -212,3 +212,36 @@ func TestCommandQuotingAndWindows(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestInstallFollowsSymlink(t *testing.T) {
+	dir := t.TempDir()
+	real := filepath.Join(dir, "dotfiles", "real.json")
+	os.MkdirAll(filepath.Dir(real), 0o755)
+	os.WriteFile(real, []byte(`{"a":1}`), 0o644)
+	p := filepath.Join(dir, "settings.json")
+	if err := os.Symlink(real, p); err != nil {
+		t.Skip(err)
+	}
+	if _, err := Install(p, sl, now); err != nil {
+		t.Fatal(err)
+	}
+	if fi, _ := os.Lstat(p); fi.Mode()&os.ModeSymlink == 0 {
+		t.Fatal("symlink replaced by a regular file")
+	}
+	if readJSON(t, real)["statusLine"] == nil {
+		t.Fatal("target not updated")
+	}
+}
+
+func TestBackupNeverOverwritten(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "settings.json")
+	os.WriteFile(p, []byte(`{"original":true}`), 0o644)
+	b1, _ := Install(p, sl, now)
+	_, b2, _ := Uninstall(p, now)
+	if b1 == b2 {
+		t.Fatalf("same backup name %s", b1)
+	}
+	if got, _ := os.ReadFile(b1); string(got) != `{"original":true}` {
+		t.Fatalf("original backup lost: %s", got)
+	}
+}
