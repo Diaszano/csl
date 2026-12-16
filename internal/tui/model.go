@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
@@ -99,6 +100,19 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case tea.KeyPressMsg:
 		k := msg.String()
+		if k == "ctrl+c" && m.mode != modeConfirm {
+			// Leave the sub-mode first, so cancelling the quit prompt lands where esc still works.
+			switch m.mode {
+			case modeTypes:
+				m.mode = m.prevMode
+			case modeInput:
+				m.mode, m.inputErr = modeFields, ""
+				m.input.Blur()
+			case modePicker:
+				m.mode = modeFields
+			}
+			return m.requestQuit()
+		}
 		switch m.mode {
 		case modeTypes:
 			return m.updateTypes(msg, k)
@@ -316,7 +330,7 @@ func (m Model) updateTypes(msg tea.KeyPressMsg, k string) (tea.Model, tea.Cmd) {
 		m.pick = min(m.pick+1, max(len(types)-1, 0))
 	case "backspace":
 		if m.filter != "" {
-			m.filter = m.filter[:len(m.filter)-1]
+			m.filter = dropLastRune(m.filter)
 			m.pick = 0
 		}
 	case "enter":
@@ -342,6 +356,11 @@ func (m Model) updateTypes(msg tea.KeyPressMsg, k string) (tea.Model, tea.Cmd) {
 		}
 	}
 	return m, nil
+}
+
+func dropLastRune(s string) string {
+	_, n := utf8.DecodeLastRuneInString(s)
+	return s[:len(s)-n]
 }
 
 // insert adds s after the selection (creating the first line if there is none) and selects it.
