@@ -61,6 +61,8 @@ func buildGit(c *Context, s *config.Segment) (Result, bool) {
 			count("~", g.Modified)
 		case "untracked":
 			count("?", g.Untracked)
+		case "stash":
+			count("$", g.Stash)
 		}
 	}
 	if len(parts) == 0 {

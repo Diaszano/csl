@@ -45,7 +45,7 @@ type Segment struct {
 	Text       string `toml:"text,omitempty"`
 	Icon       string `toml:"icon,omitempty"`
 	Link       string `toml:"link,omitempty"`
-	Mode       string `toml:"mode,omitempty"`    // dir, output_style
+	Mode       string `toml:"mode,omitempty"`    // dir, output_style, host
 	Display    string `toml:"display,omitempty"` // context, rate_*: bar | pct | both | remaining
 	Label      string `toml:"label,omitempty"`
 	Layout     string `toml:"layout,omitempty"` // time
@@ -55,6 +55,7 @@ type Segment struct {
 	PunctStyle string `toml:"punct_style,omitempty"`
 
 	Decimals *int `toml:"decimals,omitempty"`
+	Interval *int `toml:"interval,omitempty"` // rotator: seconds per child (default 5)
 	N        int  `toml:"n,omitzero"`
 	Priority int  `toml:"priority,omitzero"`
 	Glue     bool `toml:"glue,omitempty"`

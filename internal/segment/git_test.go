@@ -81,6 +81,19 @@ func TestGitSegmentCountersAndHidden(t *testing.T) {
 	}
 }
 
+func TestGitSegmentStash(t *testing.T) {
+	c := ctx("{}")
+	c.Git = &gitinfo.Status{Branch: "main", Known: true, Stash: 2}
+	s := &config.Segment{Type: "git", Show: []string{"branch", "stash"}}
+	if it, ok := Render(c, s); !ok || text(it) != "main $2" {
+		t.Fatalf("%v %q", ok, text(it))
+	}
+	c.Git.Stash = 0
+	if it, _ := Render(c, s); text(it) != "main" {
+		t.Fatalf("zero stash must hide: %q", text(it))
+	}
+}
+
 func TestGitSegmentDefaultShow(t *testing.T) {
 	c := ctx("{}")
 	c.Git = &gitinfo.Status{Branch: "dev", Known: true, Dirty: true}

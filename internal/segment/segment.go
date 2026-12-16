@@ -195,6 +195,9 @@ func validateSegment(s *config.Segment) error {
 	if _, ok := registry[s.Type]; !ok {
 		return fmt.Errorf("unknown segment type %q", s.Type)
 	}
+	if err := validateOptions(s); err != nil {
+		return err
+	}
 	styles := []string{s.Style, s.PunctStyle}
 	for _, l := range s.Levels {
 		styles = append(styles, l.Style)
