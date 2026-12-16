@@ -18,6 +18,7 @@ type Status struct {
 	Untracked int    `json:"untracked"`
 	Ahead     int    `json:"ahead"`
 	Behind    int    `json:"behind"`
+	Stash     int    `json:"stash,omitempty"`
 }
 
 // ParsePorcelain reads `git status --porcelain=v2 --branch`. Branch is left empty: it comes from HEAD.
