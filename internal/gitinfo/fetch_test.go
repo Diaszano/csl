@@ -2,8 +2,10 @@ package gitinfo
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -190,5 +192,47 @@ func TestRefreshStealsOrphanLock(t *testing.T) {
 	Refresh(dir, cdir, time.Now)
 	if n.Load() != 1 {
 		t.Fatal("orphan lock not recovered")
+	}
+}
+
+func TestComputeTimeoutDoesNotWaitForGitChildren(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell script stand-in for git")
+	}
+	bin := t.TempDir()
+	// A git whose child keeps stdout/stderr open (like submodule status) long after git is killed.
+	write(t, bin, "git", "#!/bin/sh\n/bin/sleep 3 &\nwait\n")
+	os.Chmod(filepath.Join(bin, "git"), 0o755)
+	t.Setenv("PATH", bin)
+	r, _ := FindRepo(initRepo(t))
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	Compute(ctx, r)
+	if d := time.Since(start); d > time.Second {
+		t.Fatalf("Compute returned after %s", d)
+	}
+}
+
+func TestFetchFailingStatusNoSpawnAndBackoff(t *testing.T) {
+	n := stub(t, func(context.Context) (Status, error) { return Status{}, errors.New("dubious ownership") })
+	var spawns atomic.Int32
+	o := opts(t, &spawns)
+	dir := initRepo(t)
+	st, ok := Fetch(dir, o)
+	Fetch(dir, o)
+	if !ok || st.Known || st.Branch != "master" || spawns.Load() != 0 || n.Load() != 1 {
+		t.Fatalf("st=%+v spawns=%d calls=%d", st, spawns.Load(), n.Load())
+	}
+}
+
+func TestRefreshStoresFailure(t *testing.T) {
+	stub(t, func(context.Context) (Status, error) { return Status{}, errors.New("boom") })
+	dir, cdir := initRepo(t), t.TempDir()
+	Refresh(dir, cdir, time.Now)
+	r, _ := FindRepo(dir)
+	var e entry
+	if !cache.Load(cdir, base(r.Root)+".json", &e) || e.Status.Known || e.Key != r.Key() {
+		t.Fatalf("entry %+v", e)
 	}
 }

@@ -37,9 +37,12 @@ func Refresh(root, cacheDir string, now func() time.Time) error {
 	t := time.Now()
 	st, err := computeFn(ctx, r)
 	if err != nil {
-		return err
+		st = Status{} // stored anyway, so renders stop respawning for a repo that always fails
 	}
-	return cache.Store(cacheDir, name+".json", entry{key, now(), time.Since(t), st})
+	if serr := cache.Store(cacheDir, name+".json", entry{key, now(), time.Since(t), st}); err == nil {
+		err = serr
+	}
+	return err
 }
 
 func acquire(lock string, now time.Time) bool {

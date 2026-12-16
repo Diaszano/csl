@@ -48,8 +48,8 @@ func TestStoreLeavesNoTmp(t *testing.T) {
 func TestPruneRemovesOldOnlyHourly(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Now()
-	old := filepath.Join(dir, "old.json")
-	fresh := filepath.Join(dir, "fresh.json")
+	old := filepath.Join(dir, "git-old.json")
+	fresh := filepath.Join(dir, "git-fresh.json")
 	os.WriteFile(old, nil, 0o644)
 	os.WriteFile(fresh, nil, 0o644)
 	os.Chtimes(old, now.Add(-25*time.Hour), now.Add(-25*time.Hour))
@@ -83,5 +83,23 @@ func TestDirEnvOverride(t *testing.T) {
 	}
 	if got := Dir(func(string) string { return "" }); filepath.Base(got) != "csl" {
 		t.Fatalf("default dir %q", got)
+	}
+}
+
+func TestPruneKeepsForeignFiles(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+	old := now.Add(-48 * time.Hour)
+	for _, n := range []string{"notes.txt", "other.tmp", "git-ab.json", "git-ab.lock", "git-ab.json.123.tmp"} {
+		os.WriteFile(filepath.Join(dir, n), nil, 0o644)
+		os.Chtimes(filepath.Join(dir, n), old, old)
+	}
+	Prune(dir, now)
+	left, _ := filepath.Glob(filepath.Join(dir, "*"))
+	if len(left) != 3 { // notes.txt, other.tmp and the marker
+		t.Fatalf("left %v", left)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "notes.txt")); err != nil {
+		t.Fatal("foreign file deleted")
 	}
 }

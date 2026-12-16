@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -61,6 +62,11 @@ func Store(dir, name string, v any) error {
 	return werr
 }
 
+func owned(name string) bool {
+	return strings.HasPrefix(name, "git-") &&
+		(strings.HasSuffix(name, ".json") || strings.HasSuffix(name, ".lock") || strings.HasSuffix(name, ".tmp"))
+}
+
 // Prune deletes entries (and orphan .tmp files) older than 24 h, at most once an hour.
 func Prune(dir string, now time.Time) {
 	m := filepath.Join(dir, marker)
@@ -72,8 +78,8 @@ func Prune(dir string, now time.Time) {
 		return
 	}
 	for _, e := range entries {
-		if e.Name() == marker || e.IsDir() {
-			continue
+		if e.IsDir() || !owned(e.Name()) {
+			continue // the dir may be shared (CSL_CACHE_DIR=~/.cache): touch only csl's files
 		}
 		if fi, err := e.Info(); err == nil && now.Sub(fi.ModTime()) > maxAge {
 			os.Remove(filepath.Join(dir, e.Name()))

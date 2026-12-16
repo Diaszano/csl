@@ -58,8 +58,14 @@ func Fetch(dir string, o Options) (Status, bool) {
 		t := time.Now()
 		st, err := computeFn(ctx, r)
 		took := time.Since(t)
+		timedOut := ctx.Err() != nil // exec reports a killed git as "signal: killed", not the ctx error
 		cancel()
-		if err == nil {
+		if !timedOut {
+			// Success, or a failure a refresher would only repeat (dubious ownership, broken
+			// gitdir): store it so the TTL limits retries. A failure is stored with Known false.
+			if err != nil {
+				st = Status{}
+			}
 			cache.Store(o.CacheDir, name+".json", entry{key, o.Now, took, st})
 			st.Branch = branch
 			return st, true

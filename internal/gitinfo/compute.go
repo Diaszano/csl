@@ -3,6 +3,7 @@ package gitinfo
 import (
 	"context"
 	"os/exec"
+	"time"
 
 	git "github.com/go-git/go-git/v5"
 )
@@ -14,8 +15,12 @@ var computeFn = Compute
 // repos, uses fsmonitor); otherwise go-git, so git is never required.
 func Compute(ctx context.Context, r Repo) (Status, error) {
 	if bin, err := exec.LookPath("git"); err == nil {
-		out, err := exec.CommandContext(ctx, bin, "--no-optional-locks", "-C", r.Root,
-			"status", "--porcelain=v2", "--branch").Output()
+		cmd := exec.CommandContext(ctx, bin, "--no-optional-locks", "-C", r.Root,
+			"status", "--porcelain=v2", "--branch")
+		// Children of git (submodule status) inherit the pipes; without WaitDelay Output
+		// would wait for them long after git itself was killed.
+		cmd.WaitDelay = 20 * time.Millisecond
+		out, err := cmd.Output()
 		if err != nil {
 			return Status{}, err
 		}
