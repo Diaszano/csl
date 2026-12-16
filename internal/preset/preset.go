@@ -11,7 +11,7 @@ import (
 	"github.com/Diaszano/csl/internal/theme"
 )
 
-//go:embed presets/*.toml themes/*.toml
+//go:embed presets/*.toml themes/*.toml samples/*.json
 var files embed.FS
 
 // Default is the preset used when no config file exists.
@@ -21,7 +21,11 @@ func read(dir, name string) ([]byte, error) {
 	if strings.ContainsAny(name, `/\.`) {
 		return nil, fmt.Errorf("invalid %s name %q", dir, name)
 	}
-	b, err := files.ReadFile(dir + "/" + name + ".toml")
+	ext := ".toml"
+	if dir == "samples" {
+		ext = ".json"
+	}
+	b, err := files.ReadFile(dir + "/" + name + ext)
 	if err != nil {
 		return nil, fmt.Errorf("unknown %s %q", strings.TrimSuffix(dir, "s"), name)
 	}
@@ -32,7 +36,7 @@ func names(dir string) []string {
 	entries, _ := fs.ReadDir(files, dir)
 	out := make([]string, 0, len(entries))
 	for _, e := range entries {
-		out = append(out, strings.TrimSuffix(e.Name(), ".toml"))
+		out = append(out, strings.TrimSuffix(strings.TrimSuffix(e.Name(), ".toml"), ".json"))
 	}
 	slices.Sort(out)
 	return out
@@ -50,5 +54,9 @@ func Theme(name string) (*theme.Theme, error) {
 	return theme.ParseTheme(name, b)
 }
 
-func Names() []string      { return names("presets") }
-func ThemeNames() []string { return names("themes") }
+// Sample returns an example session JSON (scenarios for preview and the builder).
+func Sample(name string) ([]byte, error) { return read("samples", name) }
+
+func SampleNames() []string { return names("samples") }
+func Names() []string       { return names("presets") }
+func ThemeNames() []string  { return names("themes") }

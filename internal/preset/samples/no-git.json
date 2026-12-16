@@ -1,0 +1,1 @@
+{"cwd":"/tmp","model":{"display_name":"Sonnet 5.5"},"workspace":{"current_dir":"/tmp"},"context_window":{"used_percentage":34,"remaining_percentage":66,"total_input_tokens":68000,"total_output_tokens":4200,"context_window_size":200000},"cost":{"total_cost_usd":0.123456,"total_duration_ms":185000,"total_api_duration_ms":90000,"total_lines_added":42,"total_lines_removed":7}}

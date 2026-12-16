@@ -2,10 +2,8 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"runtime"
 	"strings"
@@ -14,11 +12,11 @@ import (
 
 	"github.com/Diaszano/csl/internal/app"
 	"github.com/Diaszano/csl/internal/cache"
+	"github.com/Diaszano/csl/internal/cli"
 	"github.com/Diaszano/csl/internal/config"
 	"github.com/Diaszano/csl/internal/gitinfo"
 	"github.com/Diaszano/csl/internal/input"
 	"github.com/Diaszano/csl/internal/preset"
-	"github.com/Diaszano/csl/internal/segment"
 )
 
 func main() {
@@ -26,6 +24,14 @@ func main() {
 	if len(os.Args) == 3 && os.Args[1] == "__git-refresh" {
 		gitinfo.Refresh(os.Args[2], cache.Dir(os.Getenv), time.Now)
 		return
+	}
+	if len(os.Args) > 1 {
+		exe, _ := os.Executable()
+		cwd, _ := os.Getwd()
+		os.Exit(cli.Main(os.Args[1:], cli.Env{
+			Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr, Getenv: os.Getenv,
+			Now: time.Now(), Exe: exe, GOOS: runtime.GOOS, Cwd: cwd,
+		}))
 	}
 	fi, err := os.Stdin.Stat()
 	isTTY := err == nil && fi.Mode()&os.ModeCharDevice != 0
@@ -80,7 +86,7 @@ func run(stdin io.Reader, stdinIsTTY bool, stdout, stderr io.Writer, getenv func
 			}
 		}()
 		t := time.Now()
-		cfg, cfgErr = loadConfig(getenv)
+		cfg, cfgErr = app.LoadConfig(getenv, runtime.GOOS)
 		cfgDur = time.Since(t)
 	}()
 	wg.Wait()
@@ -90,38 +96,11 @@ func run(stdin io.Reader, stdinIsTTY bool, stdout, stderr io.Writer, getenv func
 	}
 	if cfgErr != nil {
 		logf("config: %v (using preset %s)", cfgErr, preset.Default)
-		cfg, _ = loadDefault()
+		cfg, _ = app.LoadPreset(preset.Default)
 	}
 	t := time.Now()
 	out := app.Render(cfg, session, getenv, now)
 	logf("decode=%s config=%s render=%s", inDur, cfgDur, time.Since(t))
 	stdout.Write(out)
 	return 0
-}
-
-func loadDefault() (*config.Config, error) {
-	b, err := preset.Config(preset.Default)
-	if err != nil {
-		return nil, err
-	}
-	return config.Parse(b)
-}
-
-// loadConfig reads the user's file; a missing file means "use the default preset".
-func loadConfig(getenv func(string) string) (*config.Config, error) {
-	data, err := os.ReadFile(config.Path(getenv, runtime.GOOS))
-	if errors.Is(err, fs.ErrNotExist) {
-		return loadDefault()
-	}
-	if err != nil {
-		return nil, err
-	}
-	cfg, err := config.Parse(data)
-	if err != nil {
-		return nil, err
-	}
-	if err := segment.Validate(cfg); err != nil {
-		return nil, err
-	}
-	return cfg, nil
 }
