@@ -60,6 +60,9 @@ func acquire(lock string, now time.Time) (string, bool) {
 		if err == nil {
 			_, err = f.WriteString(token)
 			f.Close()
+			if err != nil {
+				os.Remove(lock) // a lock without our token would never be released
+			}
 			return token, err == nil
 		}
 		if lockHeld(lock, now) || !steal(lock, now) {
@@ -73,7 +76,7 @@ func acquire(lock string, now time.Time) (string, bool) {
 // lets only one take it, and a lock that turns out to be fresh (the other one already
 // replaced the orphan) is put back.
 func steal(lock string, now time.Time) bool {
-	tmp := lock + ".stale-" + strconv.Itoa(os.Getpid())
+	tmp := staleName(lock)
 	if os.Rename(lock, tmp) != nil {
 		return false
 	}
@@ -101,6 +104,9 @@ func Spawn(root string) {
 		cmd.Process.Release()
 	}
 }
+
+// staleName ends in .tmp so cache.Prune removes it if a refresher dies mid-steal.
+func staleName(lock string) string { return lock + "." + strconv.Itoa(os.Getpid()) + ".tmp" }
 
 // refreshCommand is nil for a Go test binary: re-running it would run the tests again.
 func refreshCommand(exe, root string) *exec.Cmd {

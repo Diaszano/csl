@@ -169,3 +169,12 @@ func TestValidate(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestSanitizeLineSeparatorsAndZWNJ(t *testing.T) {
+	if got := Sanitize("a\u2028b\u2029c"); got != "a b c" {
+		t.Fatalf("%q", got)
+	}
+	if got := Sanitize("می\u200cخواهم"); got != "می\u200cخواهم" {
+		t.Fatalf("ZWNJ lost: %q", got)
+	}
+}

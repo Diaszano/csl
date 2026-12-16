@@ -69,9 +69,11 @@ func Types() []string {
 func Sanitize(s string) string {
 	return strings.Map(func(r rune) rune {
 		switch {
-		case unicode.IsControl(r):
+		case unicode.IsControl(r), r == '\u2028', r == '\u2029': // line and paragraph separators too
 			return ' '
 		case r == '\u200D' || r >= 0xE0020 && r <= 0xE007F: // emoji: joiner and flag tag sequences
+			return r
+		case r == '\u200C': // zero width non-joiner: Persian and Indic text need it
 			return r
 		case unicode.Is(unicode.Cf, r):
 			return -1

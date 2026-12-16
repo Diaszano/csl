@@ -2,6 +2,7 @@ package gitinfo
 
 import (
 	"context"
+	"fmt"
 	"os/exec"
 	"time"
 )
@@ -30,6 +31,11 @@ func Compute(ctx context.Context, r Repo) (Status, error) {
 	}
 	ch := make(chan result, 1) // buffered: the goroutine never blocks if we time out
 	go func() {
+		defer func() { // a panic here would escape the render's own recover
+			if p := recover(); p != nil {
+				ch <- result{Status{}, fmt.Errorf("git status: %v", p)}
+			}
+		}()
 		st, err := nativeStatus(r)
 		ch <- result{st, err}
 	}()

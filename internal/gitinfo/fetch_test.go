@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -278,5 +279,22 @@ func TestRefreshCommandRefusesTestBinaries(t *testing.T) {
 	}
 	if c := refreshCommand("/usr/local/bin/csl", "/repo"); c == nil || c.Args[1] != "__git-refresh" || c.Args[2] != "/repo" {
 		t.Fatalf("%v", c)
+	}
+}
+
+func TestStealLeavesOnlyPrunableFiles(t *testing.T) {
+	dir := t.TempDir()
+	lock := filepath.Join(dir, "git-abc.lock")
+	os.WriteFile(lock, nil, 0o644)
+	old := time.Now().Add(-time.Hour)
+	os.Chtimes(lock, old, old)
+	if name := staleName(lock); !strings.HasPrefix(filepath.Base(name), "git-") || !strings.HasSuffix(name, ".tmp") {
+		t.Fatalf("%s is not a name cache.Prune removes", name)
+	}
+	if !steal(lock, time.Now()) {
+		t.Fatal("orphan not stolen")
+	}
+	if left, _ := os.ReadDir(dir); len(left) != 0 {
+		t.Fatalf("left behind: %v", left)
 	}
 }

@@ -54,7 +54,7 @@ func buildPromptCache(c *Context, s *config.Segment) (Result, bool) {
 
 	expires := ""
 	if left, ok := cacheSecondsLeft(c); ok {
-		if left > 0 {
+		if left > 0 && left < 1e8 { // beyond ~3 years is not a real expiry
 			expires = HumanDuration(left * 1000)
 		}
 		if state == "" {

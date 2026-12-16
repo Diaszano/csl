@@ -6,6 +6,7 @@ import (
 	"crypto/sha1"
 	"errors"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -30,18 +31,27 @@ import (
 // pulls in ssh and openpgp, which cost ~2 ms at every start of the binary.
 //
 // Known limits: content filters (autocrlf, LFS) are not applied, so such files can show as
-// modified; renames are paired only when the content is identical; SHA-256 repos are an error.
+// modified; renames are paired only when the content is identical; a changed submodule is
+// not counted; core.excludesfile is read from ~/.gitconfig only. Repos it cannot read
+// (SHA-256, reftable, split or sparse index, alternates) are an error: the bar then shows
+// the branch alone.
 func nativeStatus(r Repo) (Status, error) {
 	common := commonDir(r.GitDir)
+	cfg := readConfig(filepath.Join(common, "config"))
+	ext := cfg.Section("extensions")
+	if v := ext.Option("refstorage"); v != "" && v != "files" {
+		return Status{}, errors.New("unsupported ref storage " + v)
+	}
+	if v := ext.Option("objectformat"); v != "" && v != "sha1" {
+		return Status{}, errors.New("unsupported object format " + v)
+	}
+	core := cfg.Section("core")
+	checkMode, checkLinks := core.Option("filemode") != "false", core.Option("symlinks") != "false"
 	idx, err := readIndex(r.GitDir)
 	if err != nil {
 		return Status{}, err
 	}
-	var fs billy.Filesystem = osfs.New(r.GitDir)
-	if common != r.GitDir {
-		fs = dotgit.NewRepositoryFilesystem(osfs.New(r.GitDir), osfs.New(common))
-	}
-	store := filesystem.NewStorage(fs, cache.NewObjectLRUDefault())
+	store := openStore(r.GitDir, common)
 	defer store.Close()
 
 	tree := map[string]treeEntry{}
@@ -92,7 +102,7 @@ func nativeStatus(r Repo) (Status, error) {
 		case te.hash != e.Hash || te.mode != uint32(e.Mode):
 			st.Staged++
 		}
-		if !e.SkipWorktree && e.Mode != filemode.Submodule && worktreeChanged(r.Root, e) {
+		if !e.SkipWorktree && e.Mode != filemode.Submodule && worktreeChanged(r.Root, e, checkMode, checkLinks) {
 			st.Modified++
 		}
 	}
@@ -113,11 +123,19 @@ func nativeStatus(r Repo) (Status, error) {
 
 	st.Untracked = w.scan(nil, basePatterns(common), false)
 	st.Dirty = st.Staged+st.Modified+st.Untracked > 0
-	st.Ahead, st.Behind = aheadBehind(store, r.GitDir, common)
+	st.Ahead, st.Behind = aheadBehind(store, r.GitDir, cfg)
 	if b, err := os.ReadFile(filepath.Join(common, "logs", "refs", "stash")); err == nil {
 		st.Stash = bytes.Count(b, []byte("\n"))
 	}
 	return st, nil
+}
+
+func openStore(gitDir, common string) *filesystem.Storage {
+	var fs billy.Filesystem = osfs.New(gitDir)
+	if common != gitDir {
+		fs = dotgit.NewRepositoryFilesystem(osfs.New(gitDir), osfs.New(common))
+	}
+	return filesystem.NewStorage(fs, cache.NewObjectLRUDefault())
 }
 
 // commonDir is the main .git of a linked worktree (refs and objects live there), else gitDir.
@@ -146,7 +164,9 @@ func readIndex(gitDir string) (*index.Index, error) {
 	return idx, index.NewDecoder(f).Decode(idx)
 }
 
-func worktreeChanged(root string, e *index.Entry) bool {
+// worktreeChanged compares a file with its index entry. checkMode and checkLinks are
+// core.filemode and core.symlinks: off on filesystems without exec bits or symlinks.
+func worktreeChanged(root string, e *index.Entry, checkMode, checkLinks bool) bool {
 	p := filepath.Join(root, filepath.FromSlash(e.Name))
 	fi, err := os.Lstat(p)
 	if err != nil || fi.IsDir() {
@@ -157,10 +177,10 @@ func worktreeChanged(root string, e *index.Entry) bool {
 		return true
 	}
 	if runtime.GOOS != "windows" { // Windows has no exec bit and checks links out as files
-		if link != (e.Mode == filemode.Symlink) {
+		if checkLinks && link != (e.Mode == filemode.Symlink) {
 			return true
 		}
-		if !link && (fi.Mode()&0o100 != 0) != (e.Mode == filemode.Executable) {
+		if checkMode && !link && (fi.Mode()&0o100 != 0) != (e.Mode == filemode.Executable) {
 			return true
 		}
 	}
@@ -171,20 +191,24 @@ func worktreeChanged(root string, e *index.Entry) bool {
 	if mt := fi.ModTime(); mt.Equal(e.ModifiedAt) || (e.ModifiedAt.Nanosecond() == 0 && mt.Unix() == e.ModifiedAt.Unix()) {
 		return false
 	}
-	var data []byte
-	if link {
-		var s string
-		s, err = os.Readlink(p)
-		data = []byte(s)
-	} else {
-		data, err = os.ReadFile(p)
-	}
-	if err != nil {
-		return true
-	}
 	h := sha1.New()
-	h.Write([]byte("blob " + strconv.Itoa(len(data)) + "\x00"))
-	h.Write(data)
+	if link {
+		s, err := os.Readlink(p)
+		if err != nil {
+			return true
+		}
+		h.Write([]byte("blob " + strconv.Itoa(len(s)) + "\x00" + s))
+	} else {
+		f, err := os.Open(p)
+		if err != nil {
+			return true
+		}
+		defer f.Close()
+		h.Write([]byte("blob " + strconv.FormatInt(fi.Size(), 10) + "\x00"))
+		if _, err := io.Copy(h, f); err != nil { // streamed: tracked files can be huge
+			return true
+		}
+	}
 	return !bytes.Equal(h.Sum(nil), e.Hash[:])
 }
 
@@ -208,6 +232,9 @@ func readObject(store *filesystem.Storage, h plumbing.Hash) ([]byte, error) {
 
 // flatten lists every file of a tree object as path -> entry.
 func flatten(store *filesystem.Storage, h plumbing.Hash, prefix string, out map[string]treeEntry) error {
+	if len(prefix) > 4096 { // a tree that contains itself (hashes are not verified)
+		return errors.New("tree too deep at " + h.String())
+	}
 	b, err := readObject(store, h)
 	if err != nil {
 		return err
@@ -351,13 +378,13 @@ func readConfig(file string) *gitconfig.Config {
 }
 
 // aheadBehind compares the current branch with its configured upstream; 0, 0 when there is none.
-func aheadBehind(store *filesystem.Storage, gitDir, common string) (ahead, behind int) {
+func aheadBehind(store *filesystem.Storage, gitDir string, cfg *gitconfig.Config) (ahead, behind int) {
 	head, _ := os.ReadFile(filepath.Join(gitDir, "HEAD"))
 	branch, ok := strings.CutPrefix(strings.TrimSpace(string(head)), "ref: refs/heads/")
 	if !ok {
 		return 0, 0
 	}
-	sub := readConfig(filepath.Join(common, "config")).Section("branch").Subsection(branch)
+	sub := cfg.Section("branch").Subsection(branch)
 	remote, merge := sub.Option("remote"), sub.Option("merge")
 	if remote == "" || merge == "" {
 		return 0, 0
@@ -399,13 +426,20 @@ func (q *commitQueue) Pop() any {
 const paintLimit = 100000
 
 // paint counts the commits reachable only from a (ahead) and only from b (behind). It walks
-// both histories newest first, marking each commit with the sides that reach it, and stops
-// when everything still queued is reachable from both.
+// both histories newest first, marking each commit with the sides that reach it. Dates are
+// not reliable (equal or skewed), so a commit marked again after its visit is queued again,
+// and the walk goes on while the queue holds anything as recent as a one-sided commit.
 func paint(store *filesystem.Storage, a, b plumbing.Hash) (ahead, behind int) {
 	if a == b {
 		return 0, 0
 	}
 	const both = 3
+	shallow := map[plumbing.Hash]bool{} // history is cut at these: their parents are not ours
+	if hs, err := store.Shallow(); err == nil {
+		for _, h := range hs {
+			shallow[h] = true
+		}
+	}
 	flags := map[plumbing.Hash]uint8{}
 	commits := map[plumbing.Hash]commit{}
 	inQueue, popped := map[plumbing.Hash]bool{}, map[plumbing.Hash]bool{}
@@ -413,23 +447,25 @@ func paint(store *filesystem.Storage, a, b plumbing.Hash) (ahead, behind int) {
 	open := 0 // queued commits that still need work: one side only, or re-marked after a visit
 	needs := func(h plumbing.Hash) bool { return flags[h] != both || popped[h] }
 	mark := func(h plumbing.Hash, f uint8) bool {
-		nf := flags[h] | f
-		if nf == flags[h] {
+		if flags[h]|f == flags[h] {
 			return true
+		}
+		c, ok := commits[h]
+		if !ok {
+			var err error
+			if c, err = loadCommit(store, h); err != nil {
+				return false // missing object: not counted
+			}
+			if shallow[h] {
+				c.parents = nil
+			}
+			commits[h] = c
 		}
 		if inQueue[h] && needs(h) {
 			open--
 		}
-		flags[h] = nf
+		flags[h] |= f
 		if !inQueue[h] {
-			c, ok := commits[h]
-			if !ok {
-				var err error
-				if c, err = loadCommit(store, h); err != nil {
-					return false // shallow clone or missing object
-				}
-				commits[h] = c
-			}
 			inQueue[h] = true
 			heap.Push(q, queued{h, c.when})
 		}
@@ -441,13 +477,18 @@ func paint(store *filesystem.Storage, a, b plumbing.Hash) (ahead, behind int) {
 	if !mark(a, 1) || !mark(b, 2) {
 		return 0, 0
 	}
-	for steps := 0; q.Len() > 0 && open > 0; steps++ {
+	oldest := int64(math.MaxInt64) // date of the oldest one-sided commit visited
+	for steps := 0; q.Len() > 0 && (open > 0 || (*q)[0].when >= oldest); steps++ {
 		if steps > paintLimit {
 			return 0, 0
 		}
-		h := heap.Pop(q).(queued).h
+		it := heap.Pop(q).(queued)
+		h := it.h
 		if needs(h) {
 			open--
+		}
+		if flags[h] != both {
+			oldest = min(oldest, it.when)
 		}
 		inQueue[h], popped[h] = false, true
 		for _, p := range commits[h].parents {

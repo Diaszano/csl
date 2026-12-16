@@ -205,3 +205,10 @@ func TestValidateV1x(t *testing.T) {
 		}
 	}
 }
+
+func TestPromptCacheAbsurdExpiry(t *testing.T) {
+	out := render1(t, ctx(`{"prompt_cache":{"state":"warm","expires_in_seconds":1e308}}`), &config.Segment{Type: "prompt_cache"})
+	if out != "warm" {
+		t.Fatalf("%q", out)
+	}
+}
