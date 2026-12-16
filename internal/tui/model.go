@@ -74,7 +74,8 @@ type Model struct {
 
 // New starts the builder on cfg, which will be saved to path.
 func New(cfg *config.Config, path string, getenv func(string) string) Model {
-	m := Model{cfg: cfg, path: path, getenv: getenv, seg: -1, previewWidth: defaultWidth, presetIdx: -1}
+	m := Model{cfg: cfg, path: path, getenv: getenv, seg: -1, previewWidth: defaultWidth, presetIdx: -1,
+		scenario: max(slices.Index(preset.SampleNames(), "full"), 0)}
 	if len(cfg.Lines) > 0 && len(cfg.Lines[0].Segments) > 0 {
 		m.seg = 0
 	}

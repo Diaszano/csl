@@ -170,3 +170,10 @@ func TestSamplesRender(t *testing.T) {
 		}
 	}
 }
+
+func TestEditNeedsTerminal(t *testing.T) {
+	te := newEnv(t)
+	if code := Main([]string{"edit"}, te.Env); code != 1 || !strings.Contains(te.err.String(), "terminal") {
+		t.Fatal(code, te.err.String())
+	}
+}

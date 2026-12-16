@@ -248,3 +248,10 @@ func TestViewSmallTerminal(t *testing.T) {
 var ansiRE = regexp.MustCompile(`\x1b\[[0-9;:]*m|\x1b\]8;;[^\a\x1b]*(\a|\x1b\\)`)
 
 func plain(s string) string { return ansiRE.ReplaceAllString(s, "") }
+
+func TestDefaultScenarioIsFull(t *testing.T) {
+	m := newModel(t, "minimal")
+	if preset.SampleNames()[m.scenario] != "full" {
+		t.Fatal(preset.SampleNames()[m.scenario])
+	}
+}

@@ -37,6 +37,7 @@ const usage = `csl: status line for Claude Code
 
 Usage:
   csl                       render the status line (reads the session JSON on stdin)
+  csl edit [--config file]  open the builder in the terminal
   csl install [--preset name] [--project] [--yes] [--padding N] [--refresh-interval N]
   csl uninstall [--project]
   csl init [--preset name] [--force]
@@ -64,6 +65,7 @@ func init() {
 		"export":    cmdExport,
 		"import":    cmdImport,
 		"doctor":    cmdDoctor,
+		"edit":      cmdEdit,
 	}
 }
 
