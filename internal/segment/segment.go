@@ -64,11 +64,17 @@ func Types() []string {
 	return out
 }
 
-// Sanitize replaces control characters (ESC, newlines...) so input data cannot inject terminal sequences.
+// Sanitize replaces control characters (ESC, newlines...) so input data cannot inject terminal
+// sequences, and drops format characters (bidi overrides, zero-width) so it cannot reorder the bar.
 func Sanitize(s string) string {
 	return strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
+		switch {
+		case unicode.IsControl(r):
 			return ' '
+		case r == '\u200D' || r >= 0xE0020 && r <= 0xE007F: // emoji: joiner and flag tag sequences
+			return r
+		case unicode.Is(unicode.Cf, r):
+			return -1
 		}
 		return r
 	}, s)

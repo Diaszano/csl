@@ -123,6 +123,18 @@ func TestSanitize(t *testing.T) {
 	}
 }
 
+func TestSanitizeStripsFormatCharacters(t *testing.T) {
+	// Bidi overrides/isolates and zero-width characters would reorder or hide parts of the bar.
+	if got := Sanitize("ma\u202Ein\u202C\u2066x\u2069\u200B\u200E\uFEFFz"); got != "mainxz" {
+		t.Fatalf("%q", got)
+	}
+	for _, keep := range []string{"👨\u200D👩\u200D👧", "❤\uFE0F", "🏳\uFE0F\u200D🌈", "🏴\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F", "café ✓"} {
+		if got := Sanitize(keep); got != keep {
+			t.Errorf("%q became %q", keep, got)
+		}
+	}
+}
+
 func TestGroup(t *testing.T) {
 	s := &config.Segment{Type: "group", Open: "(", Close: ")", Sep: " | ", Children: []config.Segment{
 		{Type: "t_str"}, {Type: "text", Text: "⚡fast"}}}
