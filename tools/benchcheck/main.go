@@ -57,7 +57,7 @@ func compare(base, head map[string][]float64, maxRatio float64) ([]row, bool) {
 		names[k] = true
 	}
 	var rows []row
-	failed := false
+	shared := 0
 	for _, n := range slices.Sorted(maps.Keys(names)) {
 		r := row{name: n}
 		if v, ok := base[n]; ok {
@@ -66,10 +66,18 @@ func compare(base, head map[string][]float64, maxRatio float64) ([]row, bool) {
 		if v, ok := head[n]; ok {
 			r.head = median(v)
 		}
-		if r.base > 0 && r.head > 0 && r.head/r.base > maxRatio {
-			r.fail, failed = true, true
+		if r.base > 0 && r.head > 0 {
+			shared++
+			if r.head/r.base > maxRatio {
+				r.fail = true
+			}
 		}
 		rows = append(rows, r)
+	}
+	// Nothing to compare means a side failed to build or run: fail rather than pass silently.
+	failed := shared == 0
+	for _, r := range rows {
+		failed = failed || r.fail
 	}
 	return rows, failed
 }
@@ -108,7 +116,7 @@ func main() {
 				fmt.Printf("%-32s %12.0f %12.0f %7s  %s\n", r.name, r.base, r.head, ratio, status)
 			}
 			if failed {
-				fmt.Printf("benchmarks regressed more than %.0f%%\n", (*maxRatio-1)*100)
+				fmt.Printf("benchmarks regressed more than %.0f%%, or none ran on both sides\n", (*maxRatio-1)*100)
 				os.Exit(1)
 			}
 			return

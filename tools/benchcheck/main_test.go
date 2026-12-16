@@ -44,8 +44,14 @@ func TestCompareFailsAbove20Percent(t *testing.T) {
 }
 
 func TestCompareIgnoresOneSided(t *testing.T) {
-	rows, failed := compare(map[string][]float64{"Old": {1}}, map[string][]float64{"New": {1000}}, 1.20)
-	if failed || len(rows) != 2 {
+	rows, failed := compare(map[string][]float64{"Old": {1}, "S": {10}}, map[string][]float64{"New": {1000}, "S": {10}}, 1.20)
+	if failed || len(rows) != 3 {
 		t.Fatalf("%+v %v", rows, failed)
+	}
+}
+
+func TestCompareFailsWithNothingShared(t *testing.T) {
+	if _, failed := compare(map[string][]float64{"A": {1}}, map[string][]float64{}, 1.20); !failed {
+		t.Fatal("an empty head (build failure) must fail")
 	}
 }

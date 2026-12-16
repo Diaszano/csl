@@ -33,7 +33,15 @@ func Path(getenv func(string) string, project bool, cwd string) string {
 	if d := getenv("CLAUDE_CONFIG_DIR"); d != "" {
 		return filepath.Join(d, "settings.json")
 	}
-	return filepath.Join(getenv("HOME"), ".claude", "settings.json")
+	return filepath.Join(home(getenv), ".claude", "settings.json")
+}
+
+// home is HOME, or USERPROFILE where HOME is unset (Windows shells).
+func home(getenv func(string) string) string {
+	if h := getenv("HOME"); h != "" {
+		return h
+	}
+	return getenv("USERPROFILE")
 }
 
 // Command is how settings.json should name the binary: forward slashes on Windows,

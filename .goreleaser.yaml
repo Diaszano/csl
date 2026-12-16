@@ -61,6 +61,13 @@ homebrew_casks:
     description: Fast status line for Claude Code, with a terminal builder
     # No tap token (forks, local runs): build everything, skip the tap push.
     skip_upload: '{{ if .Env.HOMEBREW_TAP_TOKEN }}false{{ else }}true{{ end }}'
+    # Unsigned binary: drop the quarantine flag so Gatekeeper does not block it.
+    hooks:
+      post:
+        install_steps: |
+          if OS.mac?
+            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/csl"]
+          end
 
 release:
   github:

@@ -44,6 +44,9 @@ jobs:
   bench:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash # -eo pipefail: a failing go test is not hidden by tee
     steps:
       - uses: actions/checkout@v4
         with:

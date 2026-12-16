@@ -127,3 +127,11 @@ func TestEncodeKeepsExplicitZeroPointers(t *testing.T) {
 		t.Fatalf("zero pointers dropped:\n%s", out)
 	}
 }
+
+func TestPathUsesUserProfileWithoutHome(t *testing.T) {
+	env := map[string]string{"USERPROFILE": `C:\Users\ana`}
+	got := Path(func(k string) string { return env[k] }, "linux")
+	if got != filepath.Join(`C:\Users\ana`, ".config", "csl", "config.toml") {
+		t.Fatal(got)
+	}
+}

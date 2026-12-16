@@ -140,5 +140,9 @@ func Path(getenv func(string) string, goos string) string {
 			return filepath.Join(a, "csl", "config.toml")
 		}
 	}
-	return filepath.Join(getenv("HOME"), ".config", "csl", "config.toml")
+	h := getenv("HOME")
+	if h == "" {
+		h = getenv("USERPROFILE") // Windows shells usually leave HOME unset
+	}
+	return filepath.Join(h, ".config", "csl", "config.toml")
 }

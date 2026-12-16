@@ -246,3 +246,11 @@ func TestBackupNeverOverwritten(t *testing.T) {
 		t.Fatalf("original backup lost: %s", got)
 	}
 }
+
+func TestPathUsesUserProfileWithoutHome(t *testing.T) {
+	env := map[string]string{"USERPROFILE": `C:\Users\ana`}
+	got := Path(func(k string) string { return env[k] }, false, "")
+	if got != filepath.Join(`C:\Users\ana`, ".claude", "settings.json") {
+		t.Fatal(got)
+	}
+}
