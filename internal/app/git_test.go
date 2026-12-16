@@ -15,7 +15,7 @@ import (
 	"github.com/Diaszano/csl/internal/input"
 )
 
-func gitRepo(t *testing.T) string {
+func gitRepo(t testing.TB) string {
 	t.Helper()
 	dir := t.TempDir()
 	r, err := git.PlainInit(dir, false)
@@ -32,7 +32,7 @@ func gitRepo(t *testing.T) string {
 	return dir
 }
 
-func session(t *testing.T, dir string) *input.Session {
+func session(t testing.TB, dir string) *input.Session {
 	b, _ := json.Marshal(map[string]any{
 		"model":     map[string]any{"display_name": "Opus"},
 		"workspace": map[string]any{"current_dir": dir},
@@ -101,5 +101,23 @@ func TestRenderGitInsideGroup(t *testing.T) {
 	got := stripANSI(string(Render(cfg, session(t, dir), env, time.Now())))
 	if !strings.Contains(got, "master") {
 		t.Fatalf("%q", got)
+	}
+}
+
+func BenchmarkRenderWithGit(b *testing.B) {
+	dir := gitRepo(b)
+	cdir := b.TempDir()
+	env := func(k string) string {
+		if k == "CSL_CACHE_DIR" {
+			return cdir
+		}
+		return ""
+	}
+	cfg := loadPreset(b, "catppuccin-3l")
+	in := session(b, dir)
+	now := time.Now()
+	Render(cfg, in, env, now)
+	for b.Loop() {
+		Render(cfg, in, env, now)
 	}
 }
