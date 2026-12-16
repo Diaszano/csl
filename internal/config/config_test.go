@@ -128,6 +128,25 @@ func TestEncodeKeepsExplicitZeroPointers(t *testing.T) {
 	}
 }
 
+func TestEncodeKeepsInterval(t *testing.T) {
+	src := "version = 1\n[[line]]\nsegments = [ { type = \"rotator\", interval = 7, children = [ { type = \"os\" } ] } ]\n"
+	a, err := Parse([]byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _ := Encode(a)
+	c, err := Parse(out)
+	if err != nil || !reflect.DeepEqual(a, c) {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if iv := c.Lines[0].Segments[0].Interval; iv == nil || *iv != 7 {
+		t.Fatalf("interval lost:\n%s", out)
+	}
+	if plain, _ := Parse([]byte("version = 1\n[[line]]\nsegments = [ { type = \"os\" } ]\n")); plain.Lines[0].Segments[0].Interval != nil {
+		t.Fatal("unset interval must stay nil")
+	}
+}
+
 func TestPathUsesUserProfileWithoutHome(t *testing.T) {
 	env := map[string]string{"USERPROFILE": `C:\Users\ana`}
 	got := Path(func(k string) string { return env[k] }, "linux")
