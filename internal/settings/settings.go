@@ -138,15 +138,16 @@ func Current(path string) (json.RawMessage, error) {
 	return nil, err
 }
 
-// Install sets statusLine (in place, or appended) and returns the backup path, if the file existed.
-func Install(path string, sl StatusLine, now time.Time) (string, error) {
+// Install sets statusLine (in place, or appended) and returns the backup path, if the file
+// existed. changed is false (and nothing is written) when the file already has this content.
+func Install(path string, sl StatusLine, now time.Time) (changed bool, backup string, err error) {
 	pairs, orig, mode, existed, err := load(path)
 	if err != nil {
-		return "", err
+		return false, "", err
 	}
 	v, err := marshal(sl)
 	if err != nil {
-		return "", err
+		return false, "", err
 	}
 	i := index(pairs)
 	if i < 0 {
@@ -168,7 +169,7 @@ func Uninstall(path string, now time.Time) (removed bool, backup string, err err
 		return false, "", nil
 	}
 	pairs = append(pairs[:i], pairs[i+1:]...)
-	backup, err = save(path, pairs, orig, mode, existed, now)
+	_, backup, err = save(path, pairs, orig, mode, existed, now)
 	return err == nil, backup, err
 }
 
@@ -214,7 +215,7 @@ func WriteBackup(name string, data []byte, mode fs.FileMode) (string, error) {
 	}
 }
 
-func save(path string, pairs []pair, orig []byte, mode fs.FileMode, existed bool, now time.Time) (string, error) {
+func save(path string, pairs []pair, orig []byte, mode fs.FileMode, existed bool, now time.Time) (changed bool, backup string, err error) {
 	var raw bytes.Buffer
 	raw.WriteByte('{')
 	for i, p := range pairs {
@@ -229,21 +230,23 @@ func save(path string, pairs []pair, orig []byte, mode fs.FileMode, existed bool
 	raw.WriteByte('}')
 	var out bytes.Buffer
 	if err := json.Indent(&out, raw.Bytes(), "", "  "); err != nil {
-		return "", err
+		return false, "", err
 	}
 	out.WriteByte('\n')
+	if existed && bytes.Equal(out.Bytes(), orig) {
+		return false, "", nil
+	}
 
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return "", err
+		return false, "", err
 	}
-	backup := ""
 	if existed {
-		var err error
 		if backup, err = WriteBackup(path+".csl-backup-"+now.Format("20060102-150405"), orig, mode); err != nil {
-			return "", err
+			return false, "", err
 		}
 	}
-	return backup, WriteAtomic(path, out.Bytes(), mode)
+	err = WriteAtomic(path, out.Bytes(), mode)
+	return err == nil, backup, err
 }
 
 // WriteAtomic replaces path through a synced temp file in the same directory and a rename,

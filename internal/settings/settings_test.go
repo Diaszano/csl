@@ -61,7 +61,7 @@ func TestPathVariants(t *testing.T) {
 
 func TestInstallMissingFile(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "d", "settings.json")
-	bk, err := Install(p, sl, now)
+	_, bk, err := Install(p, sl, now)
 	if err != nil || bk != "" {
 		t.Fatal(err, bk)
 	}
@@ -74,7 +74,7 @@ func TestInstallMissingFile(t *testing.T) {
 func TestInstallEmptyFile(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "settings.json")
 	os.WriteFile(p, []byte("  \n"), 0o600)
-	if _, err := Install(p, sl, now); err != nil {
+	if _, _, err := Install(p, sl, now); err != nil {
 		t.Fatal(err)
 	}
 	readJSON(t, p)
@@ -86,7 +86,7 @@ func TestInstallEmptyFile(t *testing.T) {
 func TestInstallKeepsOrderAndUnknownKeys(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "settings.json")
 	os.WriteFile(p, []byte(`{"z":1,"a":{"b":[1,2]},"statusLine":{"type":"command","command":"old"},"m":"x"}`), 0o644)
-	if _, err := Install(p, sl, now); err != nil {
+	if _, _, err := Install(p, sl, now); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(p)
@@ -116,7 +116,7 @@ func TestInstallInvalidJSONChangesNothing(t *testing.T) {
 	for _, bad := range []string{`{"a":`, `[1]`, `{"a":1} x`, `{"statusLine":1,"statusLine":2}`, `"s"`} {
 		p := filepath.Join(t.TempDir(), "settings.json")
 		os.WriteFile(p, []byte(bad), 0o644)
-		if _, err := Install(p, sl, now); err == nil {
+		if _, _, err := Install(p, sl, now); err == nil {
 			t.Errorf("%q: no error", bad)
 		}
 		if b, _ := os.ReadFile(p); string(b) != bad {
@@ -131,7 +131,7 @@ func TestInstallInvalidJSONChangesNothing(t *testing.T) {
 func TestInstallBOM(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "settings.json")
 	os.WriteFile(p, []byte("\ufeff{\"a\":1}"), 0o644)
-	if _, err := Install(p, sl, now); err != nil {
+	if _, _, err := Install(p, sl, now); err != nil {
 		t.Fatal(err)
 	}
 	if m := readJSON(t, p); m["a"] != 1.0 {
@@ -142,7 +142,7 @@ func TestInstallBOM(t *testing.T) {
 func TestInstallBackupName(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "settings.json")
 	os.WriteFile(p, []byte(`{"a":1}`), 0o644)
-	bk, err := Install(p, sl, now)
+	_, bk, err := Install(p, sl, now)
 	if err != nil || bk != p+".csl-backup-20261215-103000" {
 		t.Fatal(err, bk)
 	}
@@ -237,7 +237,7 @@ func TestInstallFollowsSymlink(t *testing.T) {
 	if err := os.Symlink(real, p); err != nil {
 		t.Skip(err)
 	}
-	if _, err := Install(p, sl, now); err != nil {
+	if _, _, err := Install(p, sl, now); err != nil {
 		t.Fatal(err)
 	}
 	if fi, _ := os.Lstat(p); fi.Mode()&os.ModeSymlink == 0 {
@@ -251,7 +251,7 @@ func TestInstallFollowsSymlink(t *testing.T) {
 func TestBackupNeverOverwritten(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "settings.json")
 	os.WriteFile(p, []byte(`{"original":true}`), 0o644)
-	b1, _ := Install(p, sl, now)
+	_, b1, _ := Install(p, sl, now)
 	_, b2, _ := Uninstall(p, now)
 	if b1 == b2 {
 		t.Fatalf("same backup name %s", b1)
@@ -266,5 +266,19 @@ func TestPathUsesUserProfileWithoutHome(t *testing.T) {
 	got := Path(func(k string) string { return env[k] }, false, "")
 	if got != filepath.Join(`C:\Users\ana`, ".claude", "settings.json") {
 		t.Fatal(got)
+	}
+}
+
+func TestInstallUnchangedWritesNothing(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "settings.json")
+	os.WriteFile(p, []byte(`{"a":1}`), 0o644)
+	if changed, bk, err := Install(p, sl, now); err != nil || !changed || bk == "" {
+		t.Fatal(changed, bk, err)
+	}
+	if changed, bk, err := Install(p, sl, now); err != nil || changed || bk != "" {
+		t.Fatal(changed, bk, err)
+	}
+	if n := len(backups(t, p)); n != 1 {
+		t.Fatalf("%d backups", n)
 	}
 }

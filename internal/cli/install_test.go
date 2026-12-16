@@ -147,3 +147,49 @@ func TestUninstall(t *testing.T) {
 		t.Fatal(code, te.out.String())
 	}
 }
+
+func TestReinstallKeepsPaddingAndRefresh(t *testing.T) {
+	te := newEnv(t)
+	Main([]string{"install", "--padding", "2", "--refresh-interval", "10"}, te.Env)
+	if code := Main([]string{"install"}, te.Env); code != 0 {
+		t.Fatal(code, te.err.String())
+	}
+	if sl := statusLine(t, te.settingsPath()); sl["padding"] != 2.0 || sl["refreshInterval"] != 10.0 {
+		t.Fatalf("dropped: %v", sl)
+	}
+	Main([]string{"install", "--padding", "0"}, te.Env)
+	if sl := statusLine(t, te.settingsPath()); sl["padding"] != 0.0 || sl["refreshInterval"] != 10.0 {
+		t.Fatalf("flag must win: %v", sl)
+	}
+}
+
+func TestInstallDoesNotInheritFromOtherCommand(t *testing.T) {
+	te := newEnv(t)
+	os.MkdirAll(filepath.Dir(te.settingsPath()), 0o755)
+	os.WriteFile(te.settingsPath(), []byte(`{"statusLine":{"type":"command","command":"other","padding":7}}`), 0o644)
+	Main([]string{"install", "--yes"}, te.Env)
+	if sl := statusLine(t, te.settingsPath()); sl["padding"] != nil {
+		t.Fatal(sl)
+	}
+}
+
+func TestReinstallUnchangedWritesNothing(t *testing.T) {
+	te := newEnv(t)
+	os.MkdirAll(filepath.Dir(te.settingsPath()), 0o755)
+	os.WriteFile(te.settingsPath(), []byte(`{"a":1}`), 0o644)
+	Main([]string{"install"}, te.Env)
+	before, _ := os.Stat(te.settingsPath())
+	te.out.Reset()
+	if code := Main([]string{"install"}, te.Env); code != 0 {
+		t.Fatal(code, te.err.String())
+	}
+	if m, _ := filepath.Glob(te.settingsPath() + ".csl-backup-*"); len(m) != 1 {
+		t.Fatalf("backups: %v", m)
+	}
+	if after, _ := os.Stat(te.settingsPath()); !os.SameFile(before, after) {
+		t.Fatal("settings rewritten")
+	}
+	if out := te.out.String(); !strings.Contains(out, "nothing to change") || strings.Contains(out, "backup:") {
+		t.Fatal(out)
+	}
+}

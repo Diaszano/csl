@@ -30,32 +30,38 @@ func cmdInstall(args []string, e Env) int {
 	if err != nil {
 		return fail(e, "%v", err)
 	}
+	sl := settings.StatusLine{Type: "command", Command: command}
 	if cur != nil {
-		var old struct {
-			Command string `json:"command"`
-		}
+		var old settings.StatusLine
 		json.Unmarshal(cur, &old)
-		if old.Command != command && !isSelf(e, old.Command) && !*yes {
+		ours := old.Command == command || isSelf(e, old.Command)
+		if !ours && !*yes {
 			fmt.Fprintf(e.Stdout, "%s already has a statusLine:\n  %s\nReplace it? [y/N] ", path, cur)
 			ans, _ := bufio.NewReader(e.Stdin).ReadString('\n')
 			if a := strings.ToLower(strings.TrimSpace(ans)); a != "y" && a != "yes" {
 				return fail(e, "nothing changed")
 			}
 		}
+		if ours { // a re-install keeps what an earlier run set; a flag below still wins
+			sl.Padding, sl.RefreshInterval = old.Padding, old.RefreshInterval
+		}
 	}
 
-	sl := settings.StatusLine{Type: "command", Command: command}
 	if *padding >= 0 {
 		sl.Padding = padding
 	}
 	if *refresh > 0 {
 		sl.RefreshInterval = refresh
 	}
-	backup, err := settings.Install(path, sl, e.Now)
+	changed, backup, err := settings.Install(path, sl, e.Now)
 	if err != nil {
 		return fail(e, "%v", err)
 	}
-	fmt.Fprintf(e.Stdout, "statusLine set in %s\n", path)
+	if changed {
+		fmt.Fprintf(e.Stdout, "statusLine set in %s\n", path)
+	} else {
+		fmt.Fprintf(e.Stdout, "statusLine already set in %s: nothing to change\n", path)
+	}
 	if backup != "" {
 		fmt.Fprintf(e.Stdout, "backup: %s\n", backup)
 	}
