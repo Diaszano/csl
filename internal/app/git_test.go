@@ -58,6 +58,7 @@ func TestRenderWithGitRepo(t *testing.T) {
 		return ""
 	}
 	cfg := loadPreset(t, "catppuccin-3l")
+	cfg.TimeoutMS = 30000 // a slow runner must not turn this into a test of the timeout
 	now := time.Now()
 	first := strings.SplitN(stripANSI(string(Render(cfg, session(t, dir), env, now))), "\n", 2)[0]
 	if !strings.Contains(first, "(✓ master)") {
