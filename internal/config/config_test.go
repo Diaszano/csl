@@ -1,7 +1,10 @@
 package config
 
 import (
+	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -63,5 +66,47 @@ func TestPath(t *testing.T) {
 	}
 	if p := Path(env(map[string]string{"APPDATA": `C:\Users\u\AppData\Roaming`, "HOME": "/h"}), "windows"); p != filepath.Join(`C:\Users\u\AppData\Roaming`, "csl", "config.toml") {
 		t.Fatal(p)
+	}
+}
+
+func TestEncodeRoundTripPresets(t *testing.T) {
+	for _, p := range []string{"catppuccin-3l", "minimal", "compact", "powerline"} {
+		b, err := os.ReadFile("../preset/presets/" + p + ".toml")
+		if err != nil {
+			t.Fatal(err)
+		}
+		a, err := Parse(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := Encode(a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := Parse(out)
+		if err != nil {
+			t.Fatalf("%s: %v\n%s", p, err, out)
+		}
+		if !reflect.DeepEqual(a, c) {
+			t.Fatalf("%s differs:\n%s", p, out)
+		}
+	}
+}
+
+func TestEncodeOmitsEmpty(t *testing.T) {
+	c, _ := Parse([]byte("version = 1\n[[line]]\nsegments = [ { type = \"model\" } ]\n"))
+	out, _ := Encode(c)
+	if strings.Contains(string(out), `style = ""`) || strings.Contains(string(out), "show_empty") {
+		t.Fatalf("%s", out)
+	}
+}
+
+func TestEncodeKeepsWhenAndChildren(t *testing.T) {
+	src := "version = 1\n[[line]]\nsegments = [ { type = \"group\", children = [ { type = \"cost\", when = { field = \"cost.total_cost_usd\", gte = 1.0 }, value_styles = { a = \"red\" } } ] } ]\n"
+	a, _ := Parse([]byte(src))
+	out, _ := Encode(a)
+	c, err := Parse(out)
+	if err != nil || !reflect.DeepEqual(a, c) {
+		t.Fatalf("%v\n%s", err, out)
 	}
 }

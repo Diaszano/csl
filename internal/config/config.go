@@ -2,6 +2,7 @@
 package config
 
 import (
+	"bytes"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -29,60 +30,60 @@ type Bar struct {
 
 // GitOptions tune the git segment's provider.
 type GitOptions struct {
-	BackgroundRefresh *bool `toml:"background_refresh"` // nil means on
+	BackgroundRefresh *bool `toml:"background_refresh,omitempty"` // nil means on
 }
 
 type Line struct {
-	Segments []Segment `toml:"segments"`
+	Segments []Segment `toml:"segments,omitempty"`
 }
 
 // Segment is one block of a line. Only the options that apply to its Type are used.
 type Segment struct {
-	Type       string `toml:"type"`
-	Style      string `toml:"style"`
-	Format     string `toml:"format"`
-	Text       string `toml:"text"`
-	Icon       string `toml:"icon"`
-	Link       string `toml:"link"`
-	Mode       string `toml:"mode"`    // dir, output_style
-	Display    string `toml:"display"` // context, rate_*: bar | pct | both | remaining
-	Label      string `toml:"label"`
-	Layout     string `toml:"layout"` // time
-	Open       string `toml:"open"`   // group
-	Close      string `toml:"close"`
-	Sep        string `toml:"sep"`
-	PunctStyle string `toml:"punct_style"`
+	Type       string `toml:"type,omitempty"`
+	Style      string `toml:"style,omitempty"`
+	Format     string `toml:"format,omitempty"`
+	Text       string `toml:"text,omitempty"`
+	Icon       string `toml:"icon,omitempty"`
+	Link       string `toml:"link,omitempty"`
+	Mode       string `toml:"mode,omitempty"`    // dir, output_style
+	Display    string `toml:"display,omitempty"` // context, rate_*: bar | pct | both | remaining
+	Label      string `toml:"label,omitempty"`
+	Layout     string `toml:"layout,omitempty"` // time
+	Open       string `toml:"open,omitempty"`   // group
+	Close      string `toml:"close,omitempty"`
+	Sep        string `toml:"sep,omitempty"`
+	PunctStyle string `toml:"punct_style,omitempty"`
 
-	Decimals *int `toml:"decimals"`
-	N        int  `toml:"n"`
-	Priority int  `toml:"priority"`
-	Glue     bool `toml:"glue"`
+	Decimals *int `toml:"decimals,omitzero"`
+	N        int  `toml:"n,omitzero"`
+	Priority int  `toml:"priority,omitzero"`
+	Glue     bool `toml:"glue,omitempty"`
 
-	ShowEmpty   bool              `toml:"show_empty"`
-	When        *When             `toml:"when"`
-	Levels      []Level           `toml:"levels"`
-	ValueStyles map[string]string `toml:"value_styles"`
-	Children    []Segment         `toml:"children"`
-	Show        []string          `toml:"show"` // git (phase 2)
+	ShowEmpty   bool              `toml:"show_empty,omitempty"`
+	When        *When             `toml:"when,omitempty"`
+	Levels      []Level           `toml:"levels,omitempty"`
+	ValueStyles map[string]string `toml:"value_styles,omitempty"`
+	Children    []Segment         `toml:"children,omitempty"`
+	Show        []string          `toml:"show,omitempty"` // git (phase 2)
 }
 
 // When is a structured display condition; every operator set on a node must hold.
 type When struct {
-	Field  string   `toml:"field"` // JSON input path, e.g. "context_window.used_percentage"
-	Eq     any      `toml:"eq"`
-	Ne     any      `toml:"ne"`
-	Gt     *float64 `toml:"gt"`
-	Gte    *float64 `toml:"gte"`
-	Lt     *float64 `toml:"lt"`
-	Lte    *float64 `toml:"lte"`
-	Exists *bool    `toml:"exists"`
-	Any    []When   `toml:"any"`
-	All    []When   `toml:"all"`
+	Field  string   `toml:"field,omitempty"` // JSON input path, e.g. "context_window.used_percentage"
+	Eq     any      `toml:"eq,omitempty"`
+	Ne     any      `toml:"ne,omitempty"`
+	Gt     *float64 `toml:"gt,omitzero"`
+	Gte    *float64 `toml:"gte,omitzero"`
+	Lt     *float64 `toml:"lt,omitzero"`
+	Lte    *float64 `toml:"lte,omitzero"`
+	Exists *bool    `toml:"exists,omitempty"`
+	Any    []When   `toml:"any,omitempty"`
+	All    []When   `toml:"all,omitempty"`
 }
 
 type Level struct {
-	At    float64 `toml:"at"`
-	Style string  `toml:"style"`
+	At    float64 `toml:"at,omitzero"`
+	Style string  `toml:"style,omitempty"`
 }
 
 func defaults() Config {
@@ -113,6 +114,17 @@ func Parse(data []byte) (*Config, error) {
 		return nil, fmt.Errorf("config: unsupported version %d (want 1)", cfg.Version)
 	}
 	return &cfg, nil
+}
+
+// Encode writes a config back as TOML (comments of the original file are not kept).
+func Encode(c *Config) ([]byte, error) {
+	var b bytes.Buffer
+	enc := toml.NewEncoder(&b)
+	enc.Indent = "  "
+	if err := enc.Encode(c); err != nil {
+		return nil, err
+	}
+	return b.Bytes(), nil
 }
 
 // Path resolves the config file location: CSL_CONFIG, XDG_CONFIG_HOME, APPDATA (Windows), ~/.config.
