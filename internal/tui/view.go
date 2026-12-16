@@ -110,8 +110,4 @@ func (m Model) typesView() string {
 	return strings.TrimSuffix(b.String(), "\n")
 }
 
-func (m Model) pickerView() string { return "" }
-
 func (m Model) confirmText() string { return "" }
-
-var _ = errStyle
