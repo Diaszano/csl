@@ -147,3 +147,30 @@ func TestUninstall(t *testing.T) {
 		t.Fatal(code, te.out.String())
 	}
 }
+
+func TestInstallHintsRefreshInterval(t *testing.T) {
+	const hint = "--refresh-interval"
+	for name, tc := range map[string]struct {
+		segments string
+		args     []string
+		want     bool
+	}{
+		"time":            {`{ type = "time" }`, nil, true},
+		"nested rotator":  {`{ type = "group", children = [ { type = "rotator", children = [ { type = "model" } ] } ] }`, nil, true},
+		"already set":     {`{ type = "time" }`, []string{"--refresh-interval", "10"}, false},
+		"nothing to tick": {`{ type = "model" }`, nil, false},
+	} {
+		te := newEnv(t)
+		os.MkdirAll(filepath.Dir(te.configPath()), 0o755)
+		os.WriteFile(te.configPath(), []byte("version = 1\n[[line]]\nsegments = [ "+tc.segments+" ]\n"), 0o644)
+		if code := Main(append([]string{"install"}, tc.args...), te.Env); code != 0 {
+			t.Fatal(name, code, te.err.String())
+		}
+		if got := strings.Contains(te.out.String(), hint); got != tc.want {
+			t.Errorf("%s: hint shown = %v, want %v\n%s", name, got, tc.want, te.out.String())
+		}
+		if _, set := statusLine(t, te.settingsPath())["refreshInterval"]; set != (len(tc.args) > 0) {
+			t.Errorf("%s: the hint must not change what is written", name)
+		}
+	}
+}

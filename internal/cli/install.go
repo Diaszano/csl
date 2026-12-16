@@ -73,7 +73,29 @@ func cmdInstall(args []string, e Env) int {
 	}
 	sample, _ := preset.Sample("full")
 	fmt.Fprintf(e.Stdout, "\nPreview with sample data:\n%s\n", renderWith(e, cfg, sample, 0))
+	if *refresh <= 0 && usesClock(cfg) {
+		fmt.Fprintln(e.Stdout, "\nhint: this config has a rotator or time segment; run `csl install --refresh-interval 5` so it also updates while Claude Code is idle")
+	}
 	return 0
+}
+
+// usesClock reports whether any segment (children included) changes with time alone.
+func usesClock(cfg *config.Config) bool {
+	var walk func([]config.Segment) bool
+	walk = func(segs []config.Segment) bool {
+		for i := range segs {
+			if segs[i].Type == "rotator" || segs[i].Type == "time" || walk(segs[i].Children) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, l := range cfg.Lines {
+		if walk(l.Segments) {
+			return true
+		}
+	}
+	return false
 }
 
 func cmdUninstall(args []string, e Env) int {
