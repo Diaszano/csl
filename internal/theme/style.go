@@ -39,6 +39,12 @@ func applyAttr(st *Style, w string) bool {
 	return true
 }
 
+// IsAttr reports whether w is a style attribute (bold, dim, ...) rather than a color.
+func IsAttr(w string) bool {
+	var scratch Style
+	return applyAttr(&scratch, w)
+}
+
 // ParseStyle parses words such as "bold italic blue bg:#112233". Colors are theme names,
 // "#rrggbb", an index 0-255 or an ANSI name (black..white, bright-*).
 func ParseStyle(s string, th *Theme) (Style, error) {

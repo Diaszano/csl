@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -228,16 +229,20 @@ func (m Model) updatePicker(msg tea.KeyPressMsg, k string) (tea.Model, tea.Cmd) 
 		m.pick = min(m.pick+1, max(len(colors)-1, 0))
 	case "backspace":
 		if m.filter != "" {
-			m.filter = m.filter[:len(m.filter)-1]
+			m.filter = dropLastRune(m.filter)
 			m.pick = 0
 		}
 	case "enter":
-		if len(colors) == 0 {
-			break
-		}
-		c := colors[min(m.pick, len(colors)-1)]
-		if slices.Contains(colors, m.filter) {
+		var c string
+		switch {
+		case slices.Contains(colors, m.filter):
 			c = m.filter
+		case len(colors) > 0:
+			c = colors[min(m.pick, len(colors)-1)]
+		case typedColor(m.filter):
+			c = m.filter // a literal the list does not hold, e.g. #112233
+		default:
+			return m, nil
 		}
 		if s := m.selected(); s != nil {
 			s.Style = setColor(s.Style, c, m.pickBG)
@@ -253,6 +258,12 @@ func (m Model) updatePicker(msg tea.KeyPressMsg, k string) (tea.Model, tea.Cmd) 
 	return m, nil
 }
 
+// typedColor reports whether f is exactly one color word, not an attribute or a bg: form.
+func typedColor(f string) bool {
+	return f != "" && !strings.ContainsFunc(f, unicode.IsSpace) &&
+		!strings.HasPrefix(f, "bg:") && !theme.IsAttr(f) && theme.ValidStyle(f) == nil
+}
+
 // setColor replaces the foreground (or bg:) color of a style, keeping its attributes.
 func setColor(style, color string, bg bool) string {
 	var attrs, fg, bgs []string
@@ -260,7 +271,7 @@ func setColor(style, color string, bg bool) string {
 		switch {
 		case strings.HasPrefix(w, "bg:"):
 			bgs = append(bgs, w)
-		case slices.Contains([]string{"bold", "dim", "italic", "underline"}, w):
+		case theme.IsAttr(w):
 			attrs = append(attrs, w)
 		default:
 			fg = append(fg, w)
