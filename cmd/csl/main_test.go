@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -96,7 +97,7 @@ func TestBinaryMatchesScript(t *testing.T) {
 	if testing.Short() {
 		t.Skip()
 	}
-	bin := filepath.Join(t.TempDir(), "csl")
+	bin := filepath.Join(t.TempDir(), "csl"+exeSuffix())
 	build := exec.Command("go", "build", "-o", bin, ".")
 	build.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, err := build.CombinedOutput(); err != nil {
@@ -138,7 +139,7 @@ func TestBinaryGitRefresh(t *testing.T) {
 		t.Skip()
 	}
 	tmp := t.TempDir()
-	bin := filepath.Join(tmp, "csl")
+	bin := filepath.Join(tmp, "csl"+exeSuffix())
 	build := exec.Command("go", "build", "-o", bin, ".")
 	build.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, err := build.CombinedOutput(); err != nil {
@@ -184,4 +185,11 @@ func TestBinaryGitRefresh(t *testing.T) {
 	if got := render(); got != "✓ master" {
 		t.Fatalf("second render %q", got)
 	}
+}
+
+func exeSuffix() string {
+	if runtime.GOOS == "windows" {
+		return ".exe"
+	}
+	return ""
 }

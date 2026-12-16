@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -66,6 +67,9 @@ func TestSaveNewFileNoPrompt(t *testing.T) {
 }
 
 func TestSaveErrorKeepsDirty(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a read-only directory does not stop file creation on Windows")
+	}
 	m := dirtyModel(t)
 	dir := filepath.Join(t.TempDir(), "ro")
 	os.MkdirAll(dir, 0o555)
@@ -156,7 +160,7 @@ func TestSaveKeepsExistingBackup(t *testing.T) {
 	if !found {
 		t.Fatalf("original not backed up: %v", matches)
 	}
-	if fi, _ := os.Stat(m.path); fi.Mode().Perm() != 0o600 {
+	if fi, _ := os.Stat(m.path); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Fatalf("mode %v", fi.Mode())
 	}
 }
