@@ -15,7 +15,7 @@ import (
 func TestEncodeDecodeRoundTrip(t *testing.T) {
 	src, _ := preset.Config("powerline")
 	s := Encode(src)
-	if !strings.HasPrefix(s, "csl1:") || strings.ContainsAny(s, "+/= \n") {
+	if !strings.HasPrefix(s, "csl2:") || strings.ContainsAny(s, "+/= \n") {
 		t.Fatal(s)
 	}
 	got, err := Decode("  " + s[:10] + "\n" + s[10:] + " ")
@@ -26,7 +26,7 @@ func TestEncodeDecodeRoundTrip(t *testing.T) {
 
 func TestDecodeRejects(t *testing.T) {
 	good := Encode([]byte("version = 1\n"))
-	for _, bad := range []string{"", "abc", "csl1:!!!", "csl2:" + good[5:], good[:len(good)-4]} {
+	for _, bad := range []string{"", "abc", "csl1:!!!", "csl2:!!!", "csl2:", "csl2:AAA", "csl3:" + good[5:], good[:len(good)-4]} {
 		if _, err := Decode(bad); err == nil {
 			t.Errorf("%q accepted", bad)
 		}
@@ -166,5 +166,47 @@ func TestConfigWritesAreAtomic(t *testing.T) {
 		if m, _ := filepath.Glob(filepath.Join(filepath.Dir(te.configPath()), "*.tmp")); len(m) > 0 {
 			t.Errorf("temp files left: %v", m)
 		}
+	}
+}
+
+func deflated(b []byte) []byte {
+	var out bytes.Buffer
+	w, _ := flate.NewWriter(&out, flate.BestCompression)
+	w.Write(b)
+	w.Close()
+	return out.Bytes()
+}
+
+func TestDecodeLegacyCsl1(t *testing.T) {
+	src, _ := preset.Config("minimal")
+	got, err := Decode("csl1:" + base64.RawURLEncoding.EncodeToString(deflated(src)))
+	if err != nil || !bytes.Equal(got, src) {
+		t.Fatal(err)
+	}
+}
+
+func TestDecodeChecksum(t *testing.T) {
+	src, _ := preset.Config("minimal")
+	// A valid stream whose checksum belongs to other content.
+	s := "csl2:" + base64.RawURLEncoding.EncodeToString(append([]byte{0, 0, 0, 0}, deflated(src)...))
+	if _, err := Decode(s); err == nil || !strings.Contains(err.Error(), "damaged or incomplete") {
+		t.Fatal(err)
+	}
+	good := Encode(src)
+	for _, bad := range []string{good[:len(good)/2], good[:len(good)-1], good[:20] + good[21:]} {
+		if _, err := Decode(bad); err == nil || !strings.Contains(err.Error(), "damaged or incomplete") {
+			t.Errorf("%d bytes: %v", len(bad), err)
+		}
+	}
+	te := newEnv(t)
+	if code := Main([]string{"import", good[:len(good)-3]}, te.Env); code != 1 || !strings.Contains(te.err.String(), "damaged or incomplete") {
+		t.Fatal(code, te.err.String())
+	}
+}
+
+func TestDecodeBombCsl2(t *testing.T) {
+	big := make([]byte, 1<<20)
+	if _, err := Decode(Encode(big)); err == nil || !strings.Contains(err.Error(), "too large") {
+		t.Fatal(err)
 	}
 }
