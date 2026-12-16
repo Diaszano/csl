@@ -5,6 +5,7 @@ import (
 	"compress/flate"
 	"encoding/base64"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -110,5 +111,60 @@ func TestImportFlagAfterString(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(te.configPath()); !bytes.Equal(got, min) {
 		t.Fatal("not imported")
+	}
+}
+
+func TestImportForceKeepsOlderBackupAndMode(t *testing.T) {
+	te := newEnv(t)
+	Main([]string{"init"}, te.Env)
+	os.Chmod(te.configPath(), 0o600)
+	first, _ := os.ReadFile(te.configPath())
+	min, _ := preset.Config("minimal")
+	compact, _ := preset.Config("compact")
+	if code := Main([]string{"import", "--force", Encode(min)}, te.Env); code != 0 {
+		t.Fatal(code, te.err.String())
+	}
+	te.out.Reset()
+	if code := Main([]string{"import", "--force", Encode(compact)}, te.Env); code != 0 {
+		t.Fatal(code, te.err.String())
+	}
+	if bak, _ := os.ReadFile(te.configPath() + ".bak"); !bytes.Equal(bak, first) {
+		t.Fatal("first backup overwritten")
+	}
+	if bak, _ := os.ReadFile(te.configPath() + ".bak-1"); !bytes.Equal(bak, min) {
+		t.Fatal("second backup missing")
+	}
+	if !strings.Contains(te.out.String(), te.configPath()+".bak-1") {
+		t.Fatalf("backup not named: %q", te.out.String())
+	}
+	for _, p := range []string{te.configPath(), te.configPath() + ".bak", te.configPath() + ".bak-1"} {
+		if fi, err := os.Stat(p); err != nil || fi.Mode().Perm() != 0o600 {
+			t.Errorf("%s: %v %v", p, fi.Mode().Perm(), err)
+		}
+	}
+}
+
+// A write in place would truncate the inode a hard link still points at.
+func TestConfigWritesAreAtomic(t *testing.T) {
+	for _, args := range [][]string{{"init", "--force"}, {"import", "--force", Encode([]byte("version = 1\n"))}} {
+		te := newEnv(t)
+		Main([]string{"init", "--preset", "minimal"}, te.Env)
+		old, _ := os.ReadFile(te.configPath())
+		link := te.configPath() + ".link"
+		if err := os.Link(te.configPath(), link); err != nil {
+			t.Skip(err)
+		}
+		if code := Main(args, te.Env); code != 0 {
+			t.Fatal(args, te.err.String())
+		}
+		if got, _ := os.ReadFile(link); !bytes.Equal(got, old) {
+			t.Errorf("%v wrote in place", args[0])
+		}
+		if got, _ := os.ReadFile(te.configPath()); bytes.Equal(got, old) {
+			t.Errorf("%v did not write", args[0])
+		}
+		if m, _ := filepath.Glob(filepath.Join(filepath.Dir(te.configPath()), "*.tmp")); len(m) > 0 {
+			t.Errorf("temp files left: %v", m)
+		}
 	}
 }

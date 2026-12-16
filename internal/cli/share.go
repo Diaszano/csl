@@ -9,12 +9,12 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/Diaszano/csl/internal/app"
 	"github.com/Diaszano/csl/internal/config"
 	"github.com/Diaszano/csl/internal/preset"
+	"github.com/Diaszano/csl/internal/settings"
 )
 
 const (
@@ -65,8 +65,8 @@ func cmdExport(_ []string, e Env) int {
 }
 
 func cmdImport(args []string, e Env) int {
-	fs := flags("import", e)
-	force := fs.Bool("force", false, "replace the current config (kept as config.toml.bak)")
+	fl := flags("import", e)
+	force := fl.Bool("force", false, "replace the current config (kept as config.toml.bak)")
 	// flag stops at the first positional argument; put flags first so "import <s> --force" works.
 	var opts, rest []string
 	for _, a := range args {
@@ -76,13 +76,13 @@ func cmdImport(args []string, e Env) int {
 			rest = append(rest, a)
 		}
 	}
-	if fs.Parse(append(opts, rest...)) != nil {
+	if fl.Parse(append(opts, rest...)) != nil {
 		return 2
 	}
-	if fs.NArg() == 0 {
+	if fl.NArg() == 0 {
 		return fail(e, "usage: csl import <string> [--force]")
 	}
-	data, err := Decode(strings.Join(fs.Args(), ""))
+	data, err := Decode(strings.Join(fl.Args(), ""))
 	if err != nil {
 		return fail(e, "%v", err)
 	}
@@ -90,20 +90,25 @@ func cmdImport(args []string, e Env) int {
 		return fail(e, "design is not a valid config: %v", err)
 	}
 	path := config.Path(e.Getenv, e.GOOS)
+	backup := ""
 	if old, err := os.ReadFile(path); err == nil {
 		if !*force {
 			return fail(e, "%s already exists (use --force to replace it; a .bak copy is kept)", path)
 		}
-		if err := os.WriteFile(path+".bak", old, 0o644); err != nil {
+		mode := fs.FileMode(0o644)
+		if fi, err := os.Stat(path); err == nil {
+			mode = fi.Mode().Perm()
+		}
+		if backup, err = settings.WriteBackup(path+".bak", old, mode); err != nil {
 			return fail(e, "%v", err)
 		}
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return fail(e, "%v", err)
-	}
-	if err := os.WriteFile(path, data, 0o644); err != nil {
+	if err := writeFile(path, data); err != nil {
 		return fail(e, "%v", err)
 	}
 	fmt.Fprintf(e.Stdout, "imported into %s\n", path)
+	if backup != "" {
+		fmt.Fprintf(e.Stdout, "backup: %s\n", backup)
+	}
 	return 0
 }

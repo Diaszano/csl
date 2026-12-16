@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -18,6 +19,7 @@ import (
 	"github.com/Diaszano/csl/internal/input"
 	"github.com/Diaszano/csl/internal/preset"
 	"github.com/Diaszano/csl/internal/render"
+	"github.com/Diaszano/csl/internal/settings"
 	"github.com/Diaszano/csl/internal/theme"
 )
 
@@ -145,10 +147,19 @@ func writeConfig(e Env, name string, force bool, padding int) (string, error) {
 	if padding > 0 {
 		b = bytes.Replace(b, []byte("version = 1\n"), fmt.Appendf(nil, "version = 1\npadding = %d\n", padding), 1)
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return "", err
+	return path, writeFile(path, b)
+}
+
+// writeFile replaces the config atomically, keeping the mode of an existing file.
+func writeFile(path string, data []byte) error {
+	mode := fs.FileMode(0o644)
+	if fi, err := os.Stat(path); err == nil {
+		mode = fi.Mode().Perm()
 	}
-	return path, os.WriteFile(path, b, 0o644)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return settings.WriteAtomic(path, data, mode)
 }
 
 func cmdPreview(args []string, e Env) int {

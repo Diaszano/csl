@@ -191,8 +191,9 @@ func marshal(v any) ([]byte, error) {
 	return bytes.TrimSpace(b.Bytes()), nil
 }
 
-// writeBackup never overwrites an older backup: a second run in the same second gets "-1", "-2"...
-func writeBackup(name string, data []byte, mode fs.FileMode) (string, error) {
+// WriteBackup never overwrites an older backup: when name is taken it tries name-1, name-2...
+// and returns the path it wrote.
+func WriteBackup(name string, data []byte, mode fs.FileMode) (string, error) {
 	for i := 0; ; i++ {
 		p := name
 		if i > 0 {
@@ -238,10 +239,16 @@ func save(path string, pairs []pair, orig []byte, mode fs.FileMode, existed bool
 	backup := ""
 	if existed {
 		var err error
-		if backup, err = writeBackup(path+".csl-backup-"+now.Format("20060102-150405"), orig, mode); err != nil {
+		if backup, err = WriteBackup(path+".csl-backup-"+now.Format("20060102-150405"), orig, mode); err != nil {
 			return "", err
 		}
 	}
+	return backup, WriteAtomic(path, out.Bytes(), mode)
+}
+
+// WriteAtomic replaces path through a synced temp file in the same directory and a rename,
+// so a crash never leaves a truncated file.
+func WriteAtomic(path string, data []byte, mode fs.FileMode) error {
 	// Write through a symlink (dotfiles managers): replace the target, keep the link.
 	target := path
 	if r, err := filepath.EvalSymlinks(path); err == nil {
@@ -249,9 +256,12 @@ func save(path string, pairs []pair, orig []byte, mode fs.FileMode, existed bool
 	}
 	f, err := os.CreateTemp(filepath.Dir(target), filepath.Base(target)+".*.tmp")
 	if err != nil {
-		return "", err
+		return err
 	}
-	_, werr := f.Write(out.Bytes())
+	_, werr := f.Write(data)
+	if werr == nil {
+		werr = f.Sync()
+	}
 	if cerr := f.Close(); werr == nil {
 		werr = cerr
 	}
@@ -263,7 +273,6 @@ func save(path string, pairs []pair, orig []byte, mode fs.FileMode, existed bool
 	}
 	if werr != nil {
 		os.Remove(f.Name())
-		return "", werr
 	}
-	return backup, nil
+	return werr
 }
