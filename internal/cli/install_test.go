@@ -30,7 +30,7 @@ func TestInstallFresh(t *testing.T) {
 		t.Fatal(code, te.err.String())
 	}
 	sl := statusLine(t, te.settingsPath())
-	if sl["type"] != "command" || sl["command"] != te.Exe {
+	if sl["type"] != "command" || sl["command"] != te.command(te.Exe) {
 		t.Fatal(sl)
 	}
 	if _, err := os.Stat(te.configPath()); err != nil {
@@ -57,7 +57,7 @@ func TestInstallAsksBeforeReplacing(t *testing.T) {
 		t.Fatalf("current command not shown: %q", te.out.String())
 	}
 	te.Stdin = strings.NewReader("y\n")
-	if code := Main([]string{"install"}, te.Env); code != 0 || statusLine(t, te.settingsPath())["command"] != te.Exe {
+	if code := Main([]string{"install"}, te.Env); code != 0 || statusLine(t, te.settingsPath())["command"] != te.command(te.Exe) {
 		t.Fatal(code, te.err.String())
 	}
 }
@@ -66,7 +66,7 @@ func TestInstallYesReplaces(t *testing.T) {
 	te := newEnv(t)
 	os.MkdirAll(filepath.Dir(te.settingsPath()), 0o755)
 	os.WriteFile(te.settingsPath(), []byte(`{"statusLine":{"type":"command","command":"other"}}`), 0o644)
-	if code := Main([]string{"install", "--yes"}, te.Env); code != 0 || statusLine(t, te.settingsPath())["command"] != te.Exe {
+	if code := Main([]string{"install", "--yes"}, te.Env); code != 0 || statusLine(t, te.settingsPath())["command"] != te.command(te.Exe) {
 		t.Fatal(code, te.err.String())
 	}
 }
@@ -85,7 +85,7 @@ func TestInstallProject(t *testing.T) {
 	if code := Main([]string{"install", "--project"}, te.Env); code != 0 {
 		t.Fatal(code, te.err.String())
 	}
-	if statusLine(t, filepath.Join(te.Cwd, ".claude", "settings.json"))["command"] != te.Exe {
+	if statusLine(t, filepath.Join(te.Cwd, ".claude", "settings.json"))["command"] != te.command(te.Exe) {
 		t.Fatal("project settings not written")
 	}
 	if _, err := os.Stat(te.settingsPath()); err == nil {
@@ -116,7 +116,7 @@ func TestInstallPrefersPathEntry(t *testing.T) {
 	}
 	te.vars["PATH"] = bin
 	Main([]string{"install"}, te.Env)
-	if got := statusLine(t, te.settingsPath())["command"]; got != link {
+	if got := statusLine(t, te.settingsPath())["command"]; got != te.command(link) {
 		t.Fatalf("got %v want %s", got, link)
 	}
 }
