@@ -43,8 +43,10 @@ func cmdDoctor(_ []string, e Env) int {
 		report(ok, "config %s", cfgPath)
 	}
 
-	checkInstall(e, settings.Path(e.Getenv, false, e.Cwd), true, report)
-	if p := settings.Path(e.Getenv, true, e.Cwd); fileExists(p) {
+	user := settings.Path(e.Getenv, false, e.Cwd)
+	checkInstall(e, user, true, report)
+	// From the home directory the project file is the user file: check it once.
+	if p := settings.Path(e.Getenv, true, e.Cwd); fileExists(p) && !sameFile(p, user) {
 		checkInstall(e, p, false, report)
 	}
 
@@ -159,4 +161,10 @@ func modeName(m theme.Mode) string {
 		return "16"
 	}
 	return "no"
+}
+
+func sameFile(a, b string) bool {
+	fa, errA := os.Stat(a)
+	fb, errB := os.Stat(b)
+	return errA == nil && errB == nil && os.SameFile(fa, fb)
 }

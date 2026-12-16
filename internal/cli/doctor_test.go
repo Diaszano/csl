@@ -63,3 +63,14 @@ func TestDoctorBareCommandOnPath(t *testing.T) {
 		t.Fatal(te.out.String())
 	}
 }
+
+func TestDoctorFromHomeChecksSettingsOnce(t *testing.T) {
+	te := newEnv(t)
+	Main([]string{"install"}, te.Env)
+	te.Cwd = te.vars["HOME"] // ./.claude/settings.json is the user file here
+	te.out.Reset()
+	Main([]string{"doctor"}, te.Env)
+	if n := strings.Count(te.out.String(), "statusLine in"); n != 1 {
+		t.Fatalf("%d statusLine lines:\n%s", n, te.out.String())
+	}
+}
