@@ -16,6 +16,7 @@ A fast status line for [Claude Code](https://code.claude.com/docs/en/statusline)
 
 ```sh
 brew install --cask diaszano/tap/csl              # macOS
+scoop bucket add diaszano https://github.com/Diaszano/scoop-bucket && scoop install csl  # Windows
 go install github.com/Diaszano/csl/cmd/csl@latest  # any platform with Go
 ```
 
@@ -45,7 +46,7 @@ This sets `statusLine` in `~/.claude/settings.json` (a timestamped backup is wri
 
 ## Configuration
 
-`~/.config/csl/config.toml` (`$XDG_CONFIG_HOME/csl`, `%APPDATA%\csl` on Windows, or `CSL_CONFIG`):
+The config file is the first of: `$CSL_CONFIG`, `$XDG_CONFIG_HOME/csl/config.toml`, `%APPDATA%\csl\config.toml` (Windows), `~/.config/csl/config.toml`.
 
 ```toml
 version = 1
@@ -72,7 +73,12 @@ segments = [
 
 Every segment accepts `style` (attributes `bold`, `dim`, `italic`, `underline`, a theme color, `#rrggbb`, `0`–`255` or an ANSI name, and `bg:<color>`), `format` (with `{value}` and segment-specific keys), `when` (conditions such as `{ field = "context_window.used_percentage", gte = 50 }`), `levels`, `priority` (lowest is dropped first when the terminal is narrow), `link` and `show_empty`.
 
-Segments: `model`, `effort`, `fast`, `dir`, `project_dir`, `repo`, `git`, `context`, `tokens`, `exceeds_200k`, `rate_5h`, `rate_7d`, `spend_limit`, `cost`, `duration`, `api_duration`, `lines_added`, `lines_removed`, `lines`, `session`, `version`, `output_style`, `vim`, `agent`, `pr`, `worktree`, `time`, and the utilities `text`, `prefix`, `separator` and `group`.
+Segments: `model`, `effort`, `fast`, `dir`, `project_dir`, `repo`, `git`, `context`, `tokens`, `exceeds_200k`, `rate_5h`, `rate_7d`, `spend_limit`, `cost`, `duration`, `api_duration`, `lines_added`, `lines_removed`, `lines`, `session`, `version`, `output_style`, `vim`, `agent`, `pr`, `worktree`, `added_dirs`, `prompt_cache`, `time`, `host`, `user`, `os`, and the utilities `text`, `prefix`, `separator`, `group` and `rotator`.
+
+- `git` takes `show = [...]` with any of `dirty`, `branch`, `ahead`, `behind`, `staged`, `modified`, `untracked` and `stash`.
+- `prompt_cache` exposes `{state}` (warm or cold), `{hit}` and `{expires}` to `format`, and styles the state through `value_styles`.
+- `host` takes `mode = "short"` (default) or `"full"`.
+- `rotator` shows one of its `children` at a time, changing every `interval` seconds (default 5). Set a refresh interval so it also turns while Claude Code is idle: `csl install --refresh-interval 5`.
 
 Presets: `catppuccin-3l` (default, three lines), `minimal`, `compact` and `powerline`.
 

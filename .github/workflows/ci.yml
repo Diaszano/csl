@@ -61,7 +61,7 @@ jobs:
           # Alternating keeps slow drift of a shared runner from landing on one side only.
           git worktree add "$RUNNER_TEMP/base" "$BASE_SHA"
           bench() { go test -run '^$' -bench . -count 2 ./internal/app/ ./internal/gitinfo/; }
-          for round in 1 2 3; do
+          for _ in 1 2 3; do
             (cd "$RUNNER_TEMP/base" && bench) | tee -a "$RUNNER_TEMP/base.txt"
             bench | tee -a "$RUNNER_TEMP/head.txt"
           done
