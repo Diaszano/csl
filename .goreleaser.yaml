@@ -3,7 +3,7 @@ version: 2
 
 before:
   hooks:
-    - go mod tidy
+    - go mod tidy -diff # fails instead of changing the tagged tree
     - go test ./... -count=1
 
 builds:
@@ -68,6 +68,16 @@ homebrew_casks:
           if OS.mac?
             system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/csl"]
           end
+
+scoops:
+  - name: csl
+    repository:
+      owner: Diaszano
+      name: scoop-bucket
+      token: '{{ envOrDefault "SCOOP_BUCKET_TOKEN" "" }}'
+    homepage: https://github.com/Diaszano/csl
+    description: Fast status line for Claude Code, with a terminal builder
+    skip_upload: '{{ if envOrDefault "SCOOP_BUCKET_TOKEN" "" }}false{{ else }}true{{ end }}'
 
 release:
   github:

@@ -174,7 +174,11 @@ func TestBinaryGitRefresh(t *testing.T) {
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		if m, _ := filepath.Glob(filepath.Join(cacheDir, "git-*.json")); len(m) == 1 {
+		// The lock goes last: waiting for it keeps the refresher from holding files (Windows)
+		// when the temp dir is removed.
+		m, _ := filepath.Glob(filepath.Join(cacheDir, "git-*.json"))
+		locks, _ := filepath.Glob(filepath.Join(cacheDir, "git-*.lock"))
+		if len(m) == 1 && len(locks) == 0 {
 			break
 		}
 		if time.Now().After(deadline) {

@@ -17,7 +17,7 @@ ok  	github.com/Diaszano/csl/internal/app	2.511s
 
 func TestParse(t *testing.T) {
 	got := parse(strings.NewReader(sample))
-	if len(got) != 2 || len(got["BenchmarkRender"]) != 3 || got["BenchmarkRenderWithGit"][0] != 65991.5 {
+	if len(got) != 2 || len(got["app.BenchmarkRender"]) != 3 || got["app.BenchmarkRenderWithGit"][0] != 65991.5 {
 		t.Fatalf("%v", got)
 	}
 }
@@ -53,5 +53,13 @@ func TestCompareIgnoresOneSided(t *testing.T) {
 func TestCompareFailsWithNothingShared(t *testing.T) {
 	if _, failed := compare(map[string][]float64{"A": {1}}, map[string][]float64{}, 1.20); !failed {
 		t.Fatal("an empty head (build failure) must fail")
+	}
+}
+
+func TestParseKeysByPackage(t *testing.T) {
+	out := "pkg: example.com/m/a\nBenchmarkX-8 10 100 ns/op\npkg: example.com/m/b\nBenchmarkX-8 10 900 ns/op\n"
+	got := parse(strings.NewReader(out))
+	if len(got) != 2 || got["a.BenchmarkX"][0] != 100 || got["b.BenchmarkX"][0] != 900 {
+		t.Fatalf("%v", got)
 	}
 }

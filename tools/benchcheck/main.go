@@ -11,9 +11,11 @@ import (
 	"io"
 	"maps"
 	"os"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 var line = regexp.MustCompile(`^(Benchmark\S+?)(?:-\d+)?\s+\d+\s+([0-9.]+) ns/op`)
@@ -21,13 +23,18 @@ var line = regexp.MustCompile(`^(Benchmark\S+?)(?:-\d+)?\s+\d+\s+([0-9.]+) ns/op
 func parse(r io.Reader) map[string][]float64 {
 	out := map[string][]float64{}
 	sc := bufio.NewScanner(r)
+	pkg := "" // last path element of the package being reported: names repeat across packages
 	for sc.Scan() {
+		if p, ok := strings.CutPrefix(sc.Text(), "pkg: "); ok {
+			pkg = path.Base(strings.TrimSpace(p)) + "."
+			continue
+		}
 		m := line.FindStringSubmatch(sc.Text())
 		if m == nil {
 			continue
 		}
 		if v, err := strconv.ParseFloat(m[2], 64); err == nil {
-			out[m[1]] = append(out[m[1]], v)
+			out[pkg+m[1]] = append(out[pkg+m[1]], v)
 		}
 	}
 	return out
@@ -113,7 +120,7 @@ func main() {
 				if r.base > 0 && r.head > 0 {
 					ratio = fmt.Sprintf("%.2fx", r.head/r.base)
 				}
-				fmt.Printf("%-32s %12.0f %12.0f %7s  %s\n", r.name, r.base, r.head, ratio, status)
+				fmt.Printf("%-40s %12.0f %12.0f %7s  %s\n", r.name, r.base, r.head, ratio, status)
 			}
 			if failed {
 				fmt.Printf("benchmarks regressed more than %.0f%%, or none ran on both sides\n", (*maxRatio-1)*100)
