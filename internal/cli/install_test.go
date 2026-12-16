@@ -193,3 +193,30 @@ func TestReinstallUnchangedWritesNothing(t *testing.T) {
 		t.Fatal(out)
 	}
 }
+
+func TestInstallPrefersHomebrewBinOverCellar(t *testing.T) {
+	for _, kind := range []string{"Cellar", "Caskroom"} {
+		te := newEnv(t)
+		prefix := t.TempDir()
+		te.Exe = filepath.Join(prefix, kind, "csl", "1.2.3", "bin", "csl")
+		os.MkdirAll(filepath.Dir(te.Exe), 0o755)
+		os.WriteFile(te.Exe, []byte("bin"), 0o755)
+		// No bin/csl link yet (or one that is another program): keep the executable path.
+		if got := binaryPath(te.Env); got != te.Exe {
+			t.Fatalf("%s: got %s", kind, got)
+		}
+		link := filepath.Join(prefix, "bin", "csl")
+		os.MkdirAll(filepath.Dir(link), 0o755)
+		os.WriteFile(link, []byte("other"), 0o755)
+		if got := binaryPath(te.Env); got != te.Exe {
+			t.Fatalf("%s: got %s", kind, got)
+		}
+		os.Remove(link)
+		if err := os.Symlink(te.Exe, link); err != nil {
+			t.Skip(err)
+		}
+		if got := binaryPath(te.Env); got != link {
+			t.Fatalf("%s: got %s want %s", kind, got, link)
+		}
+	}
+}

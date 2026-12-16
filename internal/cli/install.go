@@ -123,6 +123,15 @@ func binaryPath(e Env) string {
 			}
 		}
 	}
+	// Run by its versioned Homebrew path: <prefix>/bin/csl survives the next upgrade.
+	for _, keg := range []string{"/Cellar/", "/Caskroom/"} {
+		if prefix, _, found := strings.Cut(filepath.ToSlash(e.Exe), keg); found {
+			p := filepath.Join(prefix, "bin", name)
+			if fi, err := os.Stat(p); err == nil && os.SameFile(fi, self) {
+				return p
+			}
+		}
+	}
 	return e.Exe
 }
 
