@@ -3,6 +3,7 @@ package segment
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -51,6 +52,16 @@ func Register(name, defaultFormat string, b Builder) {
 		panic("segment: duplicate type " + name)
 	}
 	registry[name] = entry{defaultFormat, b}
+}
+
+// Types lists the registered segment types, sorted.
+func Types() []string {
+	out := make([]string, 0, len(registry))
+	for k := range registry {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // Sanitize replaces control characters (ESC, newlines...) so input data cannot inject terminal sequences.
