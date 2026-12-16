@@ -63,6 +63,7 @@ func init() {
 		"uninstall": cmdUninstall,
 		"export":    cmdExport,
 		"import":    cmdImport,
+		"doctor":    cmdDoctor,
 	}
 }
 
