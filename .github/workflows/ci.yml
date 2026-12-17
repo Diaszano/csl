@@ -19,50 +19,13 @@ jobs:
   pr-checks:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      # Untrusted PR data goes through env, never straight into the shell script
-      - name: Validate branch name
-        env:
-          HEAD_REF: ${{ github.head_ref }}
-        run: |
-          set -euo pipefail
-          pattern='^(feat|fix|refactor|docs|test|chore|hotfix|ci|build|perf|style|revert)/[a-z0-9]+(-[a-z0-9]+)*$'
-          if [[ "$HEAD_REF" == dependabot/* || "$HEAD_REF" =~ $pattern ]]; then
-            echo "Branch \"$HEAD_REF\" is valid."
-          else
-            echo "::error::Invalid branch name \"$HEAD_REF\". Expected <type>/<kebab-case-description>, e.g. feat/add-segment."
-            exit 1
-          fi
-
-      - name: Validate PR title
-        uses: amannn/action-semantic-pull-request@v6
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Validate commit messages
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._-]+\))?!?: [^ ].*$'
-          bad=0
-          while IFS= read -r subject; do
-            if [[ ! "$subject" =~ $pattern || ${#subject} -gt 100 ]]; then
-              echo "::error::Not a Conventional Commit of at most 100 characters: $subject"
-              bad=1
-            fi
-          done < <(git log --no-merges --format=%s "$BASE_SHA..$HEAD_SHA")
-          exit "$bad"
+      - name: Validate branch name, PR title and commits
+        uses: Diaszano/workflows/actions/pr-checks@v2
 
   quality:
     runs-on: ubuntu-latest
@@ -72,26 +35,18 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Setup project
-        uses: ./.github/actions/setup
+        uses: Diaszano/workflows/actions/setup@v2
+        with:
+          install: go mod download
+          cache-paths: ~/go/pkg/mod
+          cache-key-files: go.sum
 
-      - name: Check formatting
-        run: mise run fmt-check
+      # The same task runs locally: fmt-check, lint, test and build of mise.toml
+      - name: Format, lint, test and build
+        run: mise run ci
 
-      - name: Check go.mod is tidy
-        run: mise run tidy-check
-
-      - name: Vet
-        run: mise run vet
-
-      - name: Lint workflows and release config
-        run: mise run lint
-
-      - name: Test
-        run: mise run race
-
-      - name: Build a static binary under 15 MB
+      - name: Check the static binary is under 15 MB
         run: |
-          mise run build
           size=$(stat -c %s csl)
           echo "csl is $size bytes"
           test "$size" -lt $((15 * 1024 * 1024))
@@ -109,9 +64,10 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Setup project
-        uses: ./.github/actions/setup
+        uses: Diaszano/workflows/actions/setup@v2
         with:
           tools: go
+          install: go mod download
 
       - name: Vet
         run: go vet ./...
@@ -133,9 +89,10 @@ jobs:
           fetch-depth: 0
 
       - name: Setup project
-        uses: ./.github/actions/setup
+        uses: Diaszano/workflows/actions/setup@v2
         with:
           tools: go
+          install: go mod download
 
       - name: Benchmarks of base and change, in alternating rounds
         env:

@@ -4,20 +4,13 @@ goreleaser = "2.19.0"
 actionlint = "1.7.12"
 shellcheck = "0.12.0" # actionlint runs it on the workflow scripts
 
-# .github/workflows/ci.yml runs these same tasks.
 [tasks.fmt-check]
 run = 'test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }'
 
-[tasks.tidy-check]
-run = "go mod tidy -diff"
-
-[tasks.vet]
-run = "go vet ./..."
+[tasks.lint]
+run = ["go vet ./...", "go mod tidy -diff", "actionlint", "goreleaser check"]
 
 [tasks.test]
-run = "go test ./... -count=1"
-
-[tasks.race]
 run = "go test ./... -count=1 -race"
 
 [tasks.bench]
@@ -27,9 +20,6 @@ run = "go test -run '^$' -bench . ./internal/app/ ./internal/gitinfo/"
 description = "Rewrite golden files after an intended render change"
 run = "go test ./internal/app -update"
 
-[tasks.lint]
-run = ["actionlint", "goreleaser check"]
-
 [tasks.build]
 run = "CGO_ENABLED=0 go build -trimpath -ldflags '-s -w' -o csl ./cmd/csl"
 
@@ -37,5 +27,6 @@ run = "CGO_ENABLED=0 go build -trimpath -ldflags '-s -w' -o csl ./cmd/csl"
 description = "Local release dry run into dist/ (nothing is published)"
 run = "goreleaser release --snapshot --clean --skip=publish"
 
+# .github/workflows/ci.yml runs this same task.
 [tasks.ci]
-depends = ["fmt-check", "tidy-check", "vet", "test", "lint"]
+depends = ["fmt-check", "lint", "test", "build"]
