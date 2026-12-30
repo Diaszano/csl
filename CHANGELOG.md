@@ -1,3 +1,13 @@
+## [1.1.0](https://github.com/Diaszano/csl/compare/v1.0.0...v1.1.0) (2026-12-30)
+
+### Features
+
+* adopt the gocore standard and add the GitHub Pages site ([#5](https://github.com/Diaszano/csl/issues/5)) ([9b61ad9](https://github.com/Diaszano/csl/commit/9b61ad9481c5d0d8bed1ee36e699f4b79040597c))
+
+### Bug Fixes
+
+* **deps:** bump the go group across 1 directory with 3 updates ([#6](https://github.com/Diaszano/csl/issues/6)) ([69d9254](https://github.com/Diaszano/csl/commit/69d9254015177434f1a980f4e320c83cf5cae1ae))
+
 ## 1.0.0 (2026-12-17)
 
 ### Features
