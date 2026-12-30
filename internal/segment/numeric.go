@@ -10,7 +10,10 @@ import (
 
 // pctSegment registers a percentage meter (context, rate limits, spend limit).
 // remainingPath, when set, is the field used for display = "remaining".
-func pctSegment(name, pctPath, remainingPath, resetPath string, extra func(*Context, map[string]string)) {
+func pctSegment(
+	name, pctPath, remainingPath, resetPath string,
+	extra func(*Context, map[string]string),
+) {
 	Register(name, "{value}", func(c *Context, s *config.Segment) (Result, bool) {
 		path := pctPath
 		if s.Display == "remaining" && remainingPath != "" {
@@ -69,10 +72,32 @@ func numSegment(name, format, path string, render func(float64) string) {
 }
 
 func init() {
-	pctSegment("context", "context_window.used_percentage", "context_window.remaining_percentage", "", nil)
-	pctSegment("rate_5h", "rate_limits.five_hour.used_percentage", "", "rate_limits.five_hour.resets_at", nil)
-	pctSegment("rate_7d", "rate_limits.seven_day.used_percentage", "", "rate_limits.seven_day.resets_at", nil)
-	pctSegment("spend_limit", "rate_limits.spend_limit.used_percentage", "", "rate_limits.spend_limit.resets_at",
+	pctSegment(
+		"context",
+		"context_window.used_percentage",
+		"context_window.remaining_percentage",
+		"",
+		nil,
+	)
+	pctSegment(
+		"rate_5h",
+		"rate_limits.five_hour.used_percentage",
+		"",
+		"rate_limits.five_hour.resets_at",
+		nil,
+	)
+	pctSegment(
+		"rate_7d",
+		"rate_limits.seven_day.used_percentage",
+		"",
+		"rate_limits.seven_day.resets_at",
+		nil,
+	)
+	pctSegment(
+		"spend_limit",
+		"rate_limits.spend_limit.used_percentage",
+		"",
+		"rate_limits.spend_limit.resets_at",
 		func(c *Context, vals map[string]string) {
 			if u, ok := c.In.Num("rate_limits.spend_limit.used_usd"); ok {
 				vals["used"] = usd(u, 2)
@@ -83,7 +108,8 @@ func init() {
 			if p, ok := c.In.Str("rate_limits.spend_limit.period"); ok {
 				vals["period"] = Sanitize(p)
 			}
-		})
+		},
+	)
 
 	Register("tokens", "{value}", func(c *Context, s *config.Segment) (Result, bool) {
 		in, okI := c.Num(s, "context_window.total_input_tokens")
@@ -93,7 +119,12 @@ func init() {
 		}
 		size, _ := c.In.Num("context_window.context_window_size")
 		return Result{Vals: map[string]string{
-			"value": Compact(in + out), "in": Compact(in), "out": Compact(out), "size": Compact(size),
+			"value": Compact(
+				in + out,
+			),
+			"in":   Compact(in),
+			"out":  Compact(out),
+			"size": Compact(size),
 		}, Num: in + out, HasNum: true}, true
 	})
 

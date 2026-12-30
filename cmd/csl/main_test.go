@@ -26,7 +26,16 @@ func TestRunUsesDefaultWhenConfigMissing(t *testing.T) {
 		}
 		return ""
 	}
-	code := run(strings.NewReader(`{"model":{"display_name":"Opus"},"workspace":{"current_dir":"/x/proj"}}`), false, &out, &errb, env, time.Unix(0, 0))
+	code := run(
+		strings.NewReader(
+			`{"model":{"display_name":"Opus"},"workspace":{"current_dir":"/x/proj"}}`,
+		),
+		false,
+		&out,
+		&errb,
+		env,
+		time.Unix(0, 0),
+	)
 	if code != 0 || !strings.Contains(out.String(), "Opus") || errb.Len() != 0 {
 		t.Fatalf("%d %q %q", code, out.String(), errb.String())
 	}
@@ -45,7 +54,16 @@ func TestRunBadConfigFallsBackAndReportsWithDebug(t *testing.T) {
 		}
 		return ""
 	}
-	if run(strings.NewReader(`{"model":{"display_name":"Opus"},"workspace":{"current_dir":"/x/proj"}}`), false, &out, &errb, env, time.Unix(0, 0)) != 0 {
+	if run(
+		strings.NewReader(
+			`{"model":{"display_name":"Opus"},"workspace":{"current_dir":"/x/proj"}}`,
+		),
+		false,
+		&out,
+		&errb,
+		env,
+		time.Unix(0, 0),
+	) != 0 {
 		t.Fatal("exit")
 	}
 	if !strings.Contains(out.String(), "Opus") || !strings.Contains(errb.String(), "version") {
@@ -71,7 +89,13 @@ func TestRunBadConfigIsSilentWithoutDebug(t *testing.T) {
 
 func TestRunUsesUserConfig(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "c.toml")
-	os.WriteFile(p, []byte("version = 1\ncolor_mode = \"none\"\n[[line]]\nsegments = [ { type = \"text\", text = \"hi\" }, { type = \"model\" } ]\n"), 0o644)
+	os.WriteFile(
+		p,
+		[]byte(
+			"version = 1\ncolor_mode = \"none\"\n[[line]]\nsegments = [ { type = \"text\", text = \"hi\" }, { type = \"model\" } ]\n",
+		),
+		0o644,
+	)
 	var out bytes.Buffer
 	env := func(k string) string {
 		if k == "CSL_CONFIG" {
@@ -79,7 +103,14 @@ func TestRunUsesUserConfig(t *testing.T) {
 		}
 		return ""
 	}
-	run(strings.NewReader(`{"model":{"display_name":"Opus"}}`), false, &out, io.Discard, env, time.Unix(0, 0))
+	run(
+		strings.NewReader(`{"model":{"display_name":"Opus"}}`),
+		false,
+		&out,
+		io.Discard,
+		env,
+		time.Unix(0, 0),
+	)
 	if out.String() != "hi Opus" {
 		t.Fatalf("%q", out.String())
 	}
@@ -87,7 +118,14 @@ func TestRunUsesUserConfig(t *testing.T) {
 
 func TestRunTTYPrintsHelp(t *testing.T) {
 	var out bytes.Buffer
-	run(strings.NewReader(""), true, &out, io.Discard, func(string) string { return "" }, time.Unix(0, 0))
+	run(
+		strings.NewReader(""),
+		true,
+		&out,
+		io.Discard,
+		func(string) string { return "" },
+		time.Unix(0, 0),
+	)
 	if !strings.Contains(out.String(), "statusLine") {
 		t.Fatal(out.String())
 	}
@@ -95,7 +133,7 @@ func TestRunTTYPrintsHelp(t *testing.T) {
 
 func TestBinaryMatchesScript(t *testing.T) {
 	if testing.Short() {
-		t.Skip()
+		t.Skip() //nolint:silent-skip
 	}
 	bin := filepath.Join(t.TempDir(), "csl"+exeSuffix())
 	build := exec.Command("go", "build", "-o", bin, ".")
@@ -136,7 +174,7 @@ func TestRunRecoversPanic(t *testing.T) {
 
 func TestBinaryGitRefresh(t *testing.T) {
 	if testing.Short() {
-		t.Skip()
+		t.Skip() //nolint:silent-skip
 	}
 	tmp := t.TempDir()
 	bin := filepath.Join(tmp, "csl"+exeSuffix())
@@ -153,16 +191,31 @@ func TestBinaryGitRefresh(t *testing.T) {
 	os.WriteFile(filepath.Join(repo, "a.txt"), []byte("a"), 0o644)
 	w, _ := r.Worktree()
 	w.Add("a.txt")
-	if _, err := w.Commit("init", &git.CommitOptions{Author: &object.Signature{Name: "t", Email: "t@example.com"}}); err != nil {
+	if _, err := w.Commit(
+		"init",
+		&git.CommitOptions{Author: &object.Signature{Name: "t", Email: "t@example.com"}},
+	); err != nil {
 		t.Fatal(err)
 	}
 	cfgPath, cacheDir := filepath.Join(tmp, "c.toml"), filepath.Join(tmp, "cache")
 	// timeout_ms = 1: the inline status always times out, so the detached refresher must fill the cache.
-	os.WriteFile(cfgPath, []byte("version = 1\ncolor_mode = \"none\"\ntimeout_ms = 1\n[[line]]\nsegments = [ { type = \"git\" } ]\n"), 0o644)
+	os.WriteFile(
+		cfgPath,
+		[]byte(
+			"version = 1\ncolor_mode = \"none\"\ntimeout_ms = 1\n[[line]]\nsegments = [ { type = \"git\" } ]\n",
+		),
+		0o644,
+	)
 	render := func() string {
 		cmd := exec.Command(bin)
-		cmd.Env = []string{"CSL_CONFIG=" + cfgPath, "CSL_CACHE_DIR=" + cacheDir, "PATH=" + os.Getenv("PATH")}
-		cmd.Stdin = strings.NewReader(`{"workspace":{"current_dir":"` + filepath.ToSlash(repo) + `"}}`)
+		cmd.Env = []string{
+			"CSL_CONFIG=" + cfgPath,
+			"CSL_CACHE_DIR=" + cacheDir,
+			"PATH=" + os.Getenv("PATH"),
+		}
+		cmd.Stdin = strings.NewReader(
+			`{"workspace":{"current_dir":"` + filepath.ToSlash(repo) + `"}}`,
+		)
 		out, err := cmd.Output()
 		if err != nil {
 			t.Fatal(err)

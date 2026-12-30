@@ -9,6 +9,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/Diaszano/gocore/errorsx"
 
 	"github.com/Diaszano/csl/internal/config"
 	"github.com/Diaszano/csl/internal/segment"
@@ -51,7 +52,10 @@ func (m Model) confirmText() string {
 		return "Load the next preset and discard your unsaved changes? (y/n)"
 	}
 	if m.confirm == confirmSave {
-		return fmt.Sprintf("Comments in %s will be lost; the current file is kept as a .bak backup. Save? (y/n)", m.path)
+		return fmt.Sprintf(
+			"Comments in %s will be lost; the current file is kept as a .bak backup. Save? (y/n)",
+			m.path,
+		)
 	}
 	extra := ""
 	if m.needsWarning() {
@@ -97,7 +101,7 @@ func (m *Model) save() bool {
 
 // backup writes name, or name-YYYYMMDD-HHMMSS(-N) when name exists: a backup is never overwritten.
 func backup(name string, data []byte, mode os.FileMode) error {
-	stamp := name + "-" + time.Now().Format("20060102-150405")
+	stamp := name + "-" + time.Now().Format("20060102-150405") //nolint:clock-seam
 	for i := 0; i < 100; i++ {
 		p := name
 		if i == 1 {
@@ -118,7 +122,7 @@ func backup(name string, data []byte, mode os.FileMode) error {
 		}
 		return err
 	}
-	return errors.New("too many backups of " + name)
+	return errorsx.New("too many backups of " + name)
 }
 
 func (m *Model) write() error {

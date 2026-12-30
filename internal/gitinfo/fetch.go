@@ -56,9 +56,9 @@ func Fetch(dir string, o Options) (Status, bool) {
 	// A repo whose last status took longer than the timeout goes straight to the refresher.
 	if !have || e.Took <= o.Timeout {
 		ctx, cancel := context.WithTimeout(context.Background(), o.Timeout)
-		t := time.Now()
+		t := time.Now() //nolint:clock-seam
 		st, err := computeFn(ctx, r)
-		took := time.Since(t)
+		took := time.Since(t)        //nolint:clock-seam
 		timedOut := ctx.Err() != nil // exec reports a killed git as "signal: killed", not the ctx error
 		cancel()
 		if !timedOut {

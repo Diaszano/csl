@@ -6,7 +6,11 @@ import (
 )
 
 func TestDecodeFull(t *testing.T) {
-	s := Decode(strings.NewReader(`{"model":{"display_name":"Opus"},"context_window":{"used_percentage":25.5},"fast_mode":true}`))
+	s := Decode(
+		strings.NewReader(
+			`{"model":{"display_name":"Opus"},"context_window":{"used_percentage":25.5},"fast_mode":true}`,
+		),
+	)
 	if v, ok := s.Str("model.display_name"); !ok || v != "Opus" {
 		t.Fatal(v, ok)
 	}

@@ -57,7 +57,11 @@ func TestInstallAsksBeforeReplacing(t *testing.T) {
 		t.Fatalf("current command not shown: %q", te.out.String())
 	}
 	te.Stdin = strings.NewReader("y\n")
-	if code := Main([]string{"install"}, te.Env); code != 0 || statusLine(t, te.settingsPath())["command"] != te.command(te.Exe) {
+	if code := Main(
+		[]string{"install"},
+		te.Env,
+	); code != 0 ||
+		statusLine(t, te.settingsPath())["command"] != te.command(te.Exe) {
 		t.Fatal(code, te.err.String())
 	}
 }
@@ -65,8 +69,16 @@ func TestInstallAsksBeforeReplacing(t *testing.T) {
 func TestInstallYesReplaces(t *testing.T) {
 	te := newEnv(t)
 	os.MkdirAll(filepath.Dir(te.settingsPath()), 0o755)
-	os.WriteFile(te.settingsPath(), []byte(`{"statusLine":{"type":"command","command":"other"}}`), 0o644)
-	if code := Main([]string{"install", "--yes"}, te.Env); code != 0 || statusLine(t, te.settingsPath())["command"] != te.command(te.Exe) {
+	os.WriteFile(
+		te.settingsPath(),
+		[]byte(`{"statusLine":{"type":"command","command":"other"}}`),
+		0o644,
+	)
+	if code := Main(
+		[]string{"install", "--yes"},
+		te.Env,
+	); code != 0 ||
+		statusLine(t, te.settingsPath())["command"] != te.command(te.Exe) {
 		t.Fatal(code, te.err.String())
 	}
 }
@@ -75,7 +87,11 @@ func TestInstallSameCommandNoPrompt(t *testing.T) {
 	te := newEnv(t)
 	Main([]string{"install"}, te.Env)
 	te.out.Reset()
-	if code := Main([]string{"install"}, te.Env); code != 0 || strings.Contains(te.out.String(), "Replace") {
+	if code := Main(
+		[]string{"install"},
+		te.Env,
+	); code != 0 ||
+		strings.Contains(te.out.String(), "Replace") {
 		t.Fatal(code, te.out.String())
 	}
 }
@@ -85,7 +101,9 @@ func TestInstallProject(t *testing.T) {
 	if code := Main([]string{"install", "--project"}, te.Env); code != 0 {
 		t.Fatal(code, te.err.String())
 	}
-	if statusLine(t, filepath.Join(te.Cwd, ".claude", "settings.json"))["command"] != te.command(te.Exe) {
+	if statusLine(t, filepath.Join(te.Cwd, ".claude", "settings.json"))["command"] != te.command(
+		te.Exe,
+	) {
 		t.Fatal("project settings not written")
 	}
 	if _, err := os.Stat(te.settingsPath()); err == nil {
@@ -95,7 +113,10 @@ func TestInstallProject(t *testing.T) {
 
 func TestInstallPaddingAndRefresh(t *testing.T) {
 	te := newEnv(t)
-	if code := Main([]string{"install", "--padding", "2", "--refresh-interval", "10"}, te.Env); code != 0 {
+	if code := Main(
+		[]string{"install", "--padding", "2", "--refresh-interval", "10"},
+		te.Env,
+	); code != 0 {
 		t.Fatal(code, te.err.String())
 	}
 	sl := statusLine(t, te.settingsPath())
@@ -125,7 +146,11 @@ func TestInstallInvalidSettings(t *testing.T) {
 	te := newEnv(t)
 	os.MkdirAll(filepath.Dir(te.settingsPath()), 0o755)
 	os.WriteFile(te.settingsPath(), []byte(`{"a":`), 0o644)
-	if code := Main([]string{"install", "--yes"}, te.Env); code != 1 || !strings.Contains(te.err.String(), "settings.json") {
+	if code := Main(
+		[]string{"install", "--yes"},
+		te.Env,
+	); code != 1 ||
+		!strings.Contains(te.err.String(), "settings.json") {
 		t.Fatal(code, te.err.String())
 	}
 	if b, _ := os.ReadFile(te.settingsPath()); string(b) != `{"a":` {
@@ -136,14 +161,22 @@ func TestInstallInvalidSettings(t *testing.T) {
 func TestUninstall(t *testing.T) {
 	te := newEnv(t)
 	Main([]string{"install"}, te.Env)
-	if code := Main([]string{"uninstall"}, te.Env); code != 0 || statusLine(t, te.settingsPath()) != nil {
+	if code := Main(
+		[]string{"uninstall"},
+		te.Env,
+	); code != 0 ||
+		statusLine(t, te.settingsPath()) != nil {
 		t.Fatal(code, te.err.String())
 	}
 	if _, err := os.Stat(te.configPath()); err != nil {
 		t.Fatal("config removed by uninstall")
 	}
 	te.out.Reset()
-	if code := Main([]string{"uninstall"}, te.Env); code != 0 || !strings.Contains(te.out.String(), "nothing to remove") {
+	if code := Main(
+		[]string{"uninstall"},
+		te.Env,
+	); code != 0 ||
+		!strings.Contains(te.out.String(), "nothing to remove") {
 		t.Fatal(code, te.out.String())
 	}
 }
@@ -154,11 +187,19 @@ func TestReinstallKeepsPaddingAndRefresh(t *testing.T) {
 	if code := Main([]string{"install"}, te.Env); code != 0 {
 		t.Fatal(code, te.err.String())
 	}
-	if sl := statusLine(t, te.settingsPath()); sl["padding"] != 2.0 || sl["refreshInterval"] != 10.0 {
+	if sl := statusLine(
+		t,
+		te.settingsPath(),
+	); sl["padding"] != 2.0 ||
+		sl["refreshInterval"] != 10.0 {
 		t.Fatalf("dropped: %v", sl)
 	}
 	Main([]string{"install", "--padding", "0"}, te.Env)
-	if sl := statusLine(t, te.settingsPath()); sl["padding"] != 0.0 || sl["refreshInterval"] != 10.0 {
+	if sl := statusLine(
+		t,
+		te.settingsPath(),
+	); sl["padding"] != 0.0 ||
+		sl["refreshInterval"] != 10.0 {
 		t.Fatalf("flag must win: %v", sl)
 	}
 }
@@ -166,7 +207,11 @@ func TestReinstallKeepsPaddingAndRefresh(t *testing.T) {
 func TestInstallDoesNotInheritFromOtherCommand(t *testing.T) {
 	te := newEnv(t)
 	os.MkdirAll(filepath.Dir(te.settingsPath()), 0o755)
-	os.WriteFile(te.settingsPath(), []byte(`{"statusLine":{"type":"command","command":"other","padding":7}}`), 0o644)
+	os.WriteFile(
+		te.settingsPath(),
+		[]byte(`{"statusLine":{"type":"command","command":"other","padding":7}}`),
+		0o644,
+	)
 	Main([]string{"install", "--yes"}, te.Env)
 	if sl := statusLine(t, te.settingsPath()); sl["padding"] != nil {
 		t.Fatal(sl)
@@ -189,7 +234,8 @@ func TestReinstallUnchangedWritesNothing(t *testing.T) {
 	if after, _ := os.Stat(te.settingsPath()); !os.SameFile(before, after) {
 		t.Fatal("settings rewritten")
 	}
-	if out := te.out.String(); !strings.Contains(out, "nothing to change") || strings.Contains(out, "backup:") {
+	if out := te.out.String(); !strings.Contains(out, "nothing to change") ||
+		strings.Contains(out, "backup:") {
 		t.Fatal(out)
 	}
 }
@@ -235,7 +281,11 @@ func TestInstallHintsRefreshInterval(t *testing.T) {
 	} {
 		te := newEnv(t)
 		os.MkdirAll(filepath.Dir(te.configPath()), 0o755)
-		os.WriteFile(te.configPath(), []byte("version = 1\n[[line]]\nsegments = [ "+tc.segments+" ]\n"), 0o644)
+		os.WriteFile(
+			te.configPath(),
+			[]byte("version = 1\n[[line]]\nsegments = [ "+tc.segments+" ]\n"),
+			0o644,
+		)
 		if code := Main(append([]string{"install"}, tc.args...), te.Env); code != 0 {
 			t.Fatal(name, code, te.err.String())
 		}

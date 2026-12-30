@@ -92,7 +92,12 @@ func TestFetchTimeoutServesStaleAndSpawns(t *testing.T) {
 	var spawns atomic.Int32
 	o := opts(t, &spawns)
 	dir := initRepo(t)
-	storeEntry(t, o, dir, entry{Key: "old", At: o.Now.Add(-time.Hour), Status: Status{Known: true, Dirty: true}})
+	storeEntry(
+		t,
+		o,
+		dir,
+		entry{Key: "old", At: o.Now.Add(-time.Hour), Status: Status{Known: true, Dirty: true}},
+	)
 	st, ok := Fetch(dir, o)
 	if !ok || !st.Stale || !st.Known || !st.Dirty || st.Branch != "master" || spawns.Load() != 1 {
 		t.Fatalf("st=%+v spawns=%d", st, spawns.Load())
@@ -113,7 +118,12 @@ func TestFetchSlowRepoSkipsInline(t *testing.T) {
 	var spawns atomic.Int32
 	o := opts(t, &spawns)
 	dir := initRepo(t)
-	storeEntry(t, o, dir, entry{Key: "old", At: o.Now, Took: time.Second, Status: Status{Known: true}})
+	storeEntry(
+		t,
+		o,
+		dir,
+		entry{Key: "old", At: o.Now, Took: time.Second, Status: Status{Known: true}},
+	)
 	st, _ := Fetch(dir, o)
 	if n.Load() != 0 || spawns.Load() != 1 || !st.Stale {
 		t.Fatalf("calls=%d spawns=%d st=%+v", n.Load(), spawns.Load(), st)
@@ -216,7 +226,10 @@ func TestComputeTimeoutDoesNotWaitForGitChildren(t *testing.T) {
 }
 
 func TestFetchFailingStatusNoSpawnAndBackoff(t *testing.T) {
-	n := stub(t, func(context.Context) (Status, error) { return Status{}, errors.New("dubious ownership") })
+	n := stub(
+		t,
+		func(context.Context) (Status, error) { return Status{}, errors.New("dubious ownership") },
+	)
 	var spawns atomic.Int32
 	o := opts(t, &spawns)
 	dir := initRepo(t)
@@ -255,7 +268,11 @@ func TestRefreshLeavesALockItNoLongerOwns(t *testing.T) {
 
 func TestLockOutlivesTheRefreshLimit(t *testing.T) {
 	if lockTTL <= refreshLimit {
-		t.Fatalf("a refresher still inside its %v limit would look orphaned after %v", refreshLimit, lockTTL)
+		t.Fatalf(
+			"a refresher still inside its %v limit would look orphaned after %v",
+			refreshLimit,
+			lockTTL,
+		)
 	}
 }
 
@@ -277,7 +294,11 @@ func TestRefreshCommandRefusesTestBinaries(t *testing.T) {
 			t.Errorf("%s would re-run the test binary", exe)
 		}
 	}
-	if c := refreshCommand("/usr/local/bin/csl", "/repo"); c == nil || c.Args[1] != "__git-refresh" || c.Args[2] != "/repo" {
+	if c := refreshCommand(
+		"/usr/local/bin/csl",
+		"/repo",
+	); c == nil || c.Args[1] != "__git-refresh" ||
+		c.Args[2] != "/repo" {
 		t.Fatalf("%v", c)
 	}
 }
@@ -288,7 +309,10 @@ func TestStealLeavesOnlyPrunableFiles(t *testing.T) {
 	os.WriteFile(lock, nil, 0o644)
 	old := time.Now().Add(-time.Hour)
 	os.Chtimes(lock, old, old)
-	if name := staleName(lock); !strings.HasPrefix(filepath.Base(name), "git-") || !strings.HasSuffix(name, ".tmp") {
+	if name := staleName(
+		lock,
+	); !strings.HasPrefix(filepath.Base(name), "git-") ||
+		!strings.HasSuffix(name, ".tmp") {
 		t.Fatalf("%s is not a name cache.Prune removes", name)
 	}
 	if !steal(lock, time.Now()) {

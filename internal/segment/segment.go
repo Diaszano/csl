@@ -2,11 +2,12 @@
 package segment
 
 import (
-	"fmt"
 	"sort"
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/Diaszano/gocore/errorsx"
 
 	"github.com/Diaszano/csl/internal/config"
 	"github.com/Diaszano/csl/internal/gitinfo"
@@ -69,7 +70,9 @@ func Types() []string {
 func Sanitize(s string) string {
 	return strings.Map(func(r rune) rune {
 		switch {
-		case unicode.IsControl(r), r == '\u2028', r == '\u2029': // line and paragraph separators too
+		case unicode.IsControl(r),
+			r == '\u2028',
+			r == '\u2029': // line and paragraph separators too
 			return ' '
 		case r == '\u200D' || r >= 0xE0020 && r <= 0xE007F: // emoji: joiner and flag tag sequences
 			return r
@@ -101,7 +104,10 @@ func (c *Context) Num(s *config.Segment, path string) (float64, bool) {
 }
 
 func (c *Context) style(s string) theme.Style {
-	st, _ := theme.ParseStyle(s, c.Theme) // Validate rejects bad styles up front; a bad one renders unstyled
+	st, _ := theme.ParseStyle(
+		s,
+		c.Theme,
+	) // Validate rejects bad styles up front; a bad one renders unstyled
 	return st
 }
 
@@ -186,7 +192,7 @@ func Validate(cfg *config.Config) error {
 	for li, l := range cfg.Lines {
 		for si := range l.Segments {
 			if err := validateSegment(&l.Segments[si]); err != nil {
-				return fmt.Errorf("line %d segment %d: %w", li+1, si+1, err)
+				return errorsx.Errorf("line %d segment %d: %w", li+1, si+1, err)
 			}
 		}
 	}
@@ -195,7 +201,7 @@ func Validate(cfg *config.Config) error {
 
 func validateSegment(s *config.Segment) error {
 	if _, ok := registry[s.Type]; !ok {
-		return fmt.Errorf("unknown segment type %q", s.Type)
+		return errorsx.Errorf("unknown segment type %q", s.Type)
 	}
 	if err := validateOptions(s); err != nil {
 		return err

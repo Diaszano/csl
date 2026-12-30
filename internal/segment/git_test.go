@@ -65,8 +65,18 @@ func TestGitSegmentStaleStyle(t *testing.T) {
 
 func TestGitSegmentCountersAndHidden(t *testing.T) {
 	c := ctx("{}")
-	c.Git = &gitinfo.Status{Branch: "main", Known: true, Ahead: 2, Behind: 0, Untracked: 0, Staged: 3}
-	s := &config.Segment{Type: "git", Show: []string{"branch", "ahead", "behind", "untracked", "staged"}}
+	c.Git = &gitinfo.Status{
+		Branch:    "main",
+		Known:     true,
+		Ahead:     2,
+		Behind:    0,
+		Untracked: 0,
+		Staged:    3,
+	}
+	s := &config.Segment{
+		Type: "git",
+		Show: []string{"branch", "ahead", "behind", "untracked", "staged"},
+	}
 	it, ok := Render(c, s)
 	if !ok || text(it) != "main ↑2 +3" {
 		t.Fatalf("%v %q", ok, text(it))

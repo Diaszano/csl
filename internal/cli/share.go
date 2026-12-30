@@ -1,14 +1,8 @@
 package cli
 
 import (
-	"bytes"
-	"compress/flate"
-	"encoding/base64"
-	"encoding/binary"
 	"errors"
 	"fmt"
-	"hash/crc32"
-	"io"
 	"io/fs"
 	"os"
 	"strings"
@@ -17,52 +11,8 @@ import (
 	"github.com/Diaszano/csl/internal/config"
 	"github.com/Diaszano/csl/internal/preset"
 	"github.com/Diaszano/csl/internal/settings"
+	"github.com/Diaszano/csl/internal/share"
 )
-
-const (
-	sharePrefix  = "csl2:"   // base64url of: CRC-32 (IEEE, big endian) of the TOML, then its DEFLATE stream
-	legacyPrefix = "csl1:"   // the DEFLATE stream alone, no integrity check
-	maxDesign    = 256 << 10 // a decompressed design larger than this is refused
-)
-
-var errDamaged = errors.New("the string is damaged or incomplete (copy the whole design again)")
-
-// Encode turns a TOML config into a copy-pasteable string.
-func Encode(toml []byte) string {
-	b := bytes.NewBuffer(binary.BigEndian.AppendUint32(nil, crc32.ChecksumIEEE(toml)))
-	w, _ := flate.NewWriter(b, flate.BestCompression)
-	w.Write(toml)
-	w.Close()
-	return sharePrefix + base64.RawURLEncoding.EncodeToString(b.Bytes())
-}
-
-// Decode reverses Encode and still reads csl1 strings. Whitespace (line wraps from chat apps) is ignored.
-func Decode(s string) ([]byte, error) {
-	s = strings.Join(strings.Fields(s), "")
-	rest, checked := strings.CutPrefix(s, sharePrefix)
-	if !checked {
-		var ok bool
-		if rest, ok = strings.CutPrefix(s, legacyPrefix); !ok {
-			return nil, errors.New("not a csl design (it must start with " + sharePrefix + ")")
-		}
-	}
-	raw, err := base64.RawURLEncoding.DecodeString(rest)
-	if err != nil || checked && len(raw) < 4 {
-		return nil, errDamaged
-	}
-	var sum uint32
-	if checked {
-		sum, raw = binary.BigEndian.Uint32(raw), raw[4:]
-	}
-	out, err := io.ReadAll(io.LimitReader(flate.NewReader(bytes.NewReader(raw)), maxDesign+1))
-	if len(out) > maxDesign {
-		return nil, errors.New("design is too large")
-	}
-	if err != nil || checked && crc32.ChecksumIEEE(out) != sum {
-		return nil, errDamaged
-	}
-	return out, nil
-}
 
 func cmdExport(_ []string, e Env) int {
 	data, err := os.ReadFile(config.Path(e.Getenv, e.GOOS))
@@ -72,7 +22,7 @@ func cmdExport(_ []string, e Env) int {
 	if err != nil {
 		return fail(e, "%v", err)
 	}
-	fmt.Fprintln(e.Stdout, Encode(data))
+	fmt.Fprintln(e.Stdout, share.Encode(data))
 	return 0
 }
 
@@ -94,7 +44,7 @@ func cmdImport(args []string, e Env) int {
 	if fl.NArg() == 0 {
 		return fail(e, "usage: csl import <string> [--force]")
 	}
-	data, err := Decode(strings.Join(fl.Args(), ""))
+	data, err := share.Decode(strings.Join(fl.Args(), ""))
 	if err != nil {
 		return fail(e, "%v", err)
 	}
@@ -105,7 +55,11 @@ func cmdImport(args []string, e Env) int {
 	backup := ""
 	if old, err := os.ReadFile(path); err == nil {
 		if !*force {
-			return fail(e, "%s already exists (use --force to replace it; a .bak copy is kept)", path)
+			return fail(
+				e,
+				"%s already exists (use --force to replace it; a .bak copy is kept)",
+				path,
+			)
 		}
 		mode := fs.FileMode(0o644)
 		if fi, err := os.Stat(path); err == nil {

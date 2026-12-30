@@ -60,7 +60,7 @@ func TestGolden(t *testing.T) {
 			name := strings.TrimSuffix(filepath.Base(in), filepath.Ext(in))
 			gold := filepath.Join("../../testdata/golden", p, name+".txt")
 			// The golden produced by running the real script is never rewritten by -update.
-			if *update && !(p == "catppuccin-3l" && name == "full") {
+			if *update && (p != "catppuccin-3l" || name != "full") {
 				os.MkdirAll(filepath.Dir(gold), 0o755)
 				os.WriteFile(gold, got, 0o644)
 			}
@@ -107,7 +107,12 @@ func TestTruncatesToColumns(t *testing.T) {
 func TestUnknownThemeFallsBack(t *testing.T) {
 	cfg := loadPreset(t, "minimal")
 	cfg.Theme = "does-not-exist"
-	got := Render(cfg, input.Decode(strings.NewReader(`{"model":{"display_name":"Opus"}}`)), truecolor, time.Unix(0, 0))
+	got := Render(
+		cfg,
+		input.Decode(strings.NewReader(`{"model":{"display_name":"Opus"}}`)),
+		truecolor,
+		time.Unix(0, 0),
+	)
 	if !strings.Contains(stripANSI(string(got)), "Opus") {
 		t.Fatalf("%q", got)
 	}
@@ -121,7 +126,14 @@ func TestNoColorEnv(t *testing.T) {
 		}
 		return ""
 	}
-	got := string(Render(cfg, input.Decode(strings.NewReader(`{"model":{"display_name":"Opus"}}`)), env, time.Unix(0, 0)))
+	got := string(
+		Render(
+			cfg,
+			input.Decode(strings.NewReader(`{"model":{"display_name":"Opus"}}`)),
+			env,
+			time.Unix(0, 0),
+		),
+	)
 	if strings.Contains(got, "\x1b") || !strings.Contains(got, "Opus") {
 		t.Fatalf("%q", got)
 	}

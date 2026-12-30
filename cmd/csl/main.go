@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Diaszano/gocore/errorsx"
+
 	"github.com/Diaszano/csl/internal/app"
 	"github.com/Diaszano/csl/internal/cache"
 	"github.com/Diaszano/csl/internal/cli"
@@ -40,7 +42,13 @@ func main() {
 
 // run always returns 0: Claude Code shows nothing for a non-zero exit, and a broken
 // config must never blank the bar. Problems go to stderr only with CSL_DEBUG=1.
-func run(stdin io.Reader, stdinIsTTY bool, stdout, stderr io.Writer, getenv func(string) string, now time.Time) (code int) {
+func run(
+	stdin io.Reader,
+	stdinIsTTY bool,
+	stdout, stderr io.Writer,
+	getenv func(string) string,
+	now time.Time,
+) (code int) {
 	defer func() {
 		if r := recover(); r != nil {
 			code = 0
@@ -82,7 +90,7 @@ func run(stdin io.Reader, stdinIsTTY bool, stdout, stderr io.Writer, getenv func
 		defer wg.Done()
 		defer func() {
 			if r := recover(); r != nil {
-				cfgErr = fmt.Errorf("panic: %v", r)
+				cfgErr = errorsx.Errorf("panic: %v", r)
 			}
 		}()
 		t := time.Now()

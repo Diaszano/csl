@@ -125,7 +125,9 @@ func TestAddSegment(t *testing.T) {
 	m, _ = send(t, m, "a")
 	m = typed(t, m, "cost")
 	m, _ = send(t, m, "enter")
-	if len(m.cfg.Lines[0].Segments) != before+1 || m.cfg.Lines[0].Segments[1].Type != "cost" || m.seg != 1 || !m.Dirty() {
+	if len(m.cfg.Lines[0].Segments) != before+1 || m.cfg.Lines[0].Segments[1].Type != "cost" ||
+		m.seg != 1 ||
+		!m.Dirty() {
 		t.Fatalf("%+v seg=%d", m.cfg.Lines[0].Segments, m.seg)
 	}
 	m, _ = send(t, m, "a", "esc")
@@ -164,7 +166,8 @@ func TestMoveSegment(t *testing.T) {
 	for range n - 1 { // n-2 steps to the end of line 1, one more crosses into line 2
 		m, _ = send(t, m, "shift+down")
 	}
-	if m.line != 1 || m.seg != 0 || len(m.cfg.Lines[0].Segments) != n-1 || len(m.cfg.Lines[1].Segments) != 5 {
+	if m.line != 1 || m.seg != 0 || len(m.cfg.Lines[0].Segments) != n-1 ||
+		len(m.cfg.Lines[1].Segments) != 5 {
 		t.Fatalf("line %d seg %d", m.line, m.seg)
 	}
 	m, _ = send(t, m, "shift+up")

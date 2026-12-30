@@ -207,13 +207,30 @@ func TestNativeMatchesGit(t *testing.T) {
 			if !ok {
 				t.Fatal("no repo")
 			}
-			want := ParsePorcelain([]byte(gitCmd(t, dir, "--no-optional-locks", "status", "--porcelain=v2", "--branch", "--show-stash")))
+			want := ParsePorcelain(
+				[]byte(
+					gitCmd(
+						t,
+						dir,
+						"--no-optional-locks",
+						"status",
+						"--porcelain=v2",
+						"--branch",
+						"--show-stash",
+					),
+				),
+			)
 			got, err := nativeStatus(r)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if got != want {
-				t.Fatalf("\n got %+v\nwant %+v\n%s", got, want, gitCmd(t, dir, "status", "--short", "--branch"))
+				t.Fatalf(
+					"\n got %+v\nwant %+v\n%s",
+					got,
+					want,
+					gitCmd(t, dir, "status", "--short", "--branch"),
+				)
 			}
 		})
 	}
@@ -366,7 +383,18 @@ func TestPaintShallowClone(t *testing.T) {
 	gitCmd(t, clone, "commit", "-q", "-m", "local")
 	gitCmd(t, clone, "fetch", "-q", "--depth", "1")
 	want := ParsePorcelain([]byte(gitCmd(t, clone, "status", "--porcelain=v2", "--branch")))
-	if st, err := native(t, clone); err != nil || st.Ahead != want.Ahead || st.Behind != want.Behind {
-		t.Fatalf("got +%d -%d, git says +%d -%d (%v)", st.Ahead, st.Behind, want.Ahead, want.Behind, err)
+	if st, err := native(
+		t,
+		clone,
+	); err != nil || st.Ahead != want.Ahead ||
+		st.Behind != want.Behind {
+		t.Fatalf(
+			"got +%d -%d, git says +%d -%d (%v)",
+			st.Ahead,
+			st.Behind,
+			want.Ahead,
+			want.Behind,
+			err,
+		)
 	}
 }

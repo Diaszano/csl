@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Diaszano/gocore/errorsx"
+	"github.com/Diaszano/gocore/set"
 	"github.com/go-git/go-billy/v5"
 	"github.com/go-git/go-billy/v5/osfs"
 	"github.com/go-git/go-git/v5/plumbing"
@@ -40,10 +42,10 @@ func nativeStatus(r Repo) (Status, error) {
 	cfg := readConfig(filepath.Join(common, "config"))
 	ext := cfg.Section("extensions")
 	if v := ext.Option("refstorage"); v != "" && v != "files" {
-		return Status{}, errors.New("unsupported ref storage " + v)
+		return Status{}, errorsx.New("unsupported ref storage " + v)
 	}
 	if v := ext.Option("objectformat"); v != "" && v != "sha1" {
-		return Status{}, errors.New("unsupported object format " + v)
+		return Status{}, errorsx.New("unsupported object format " + v)
 	}
 	core := cfg.Section("core")
 	checkMode, checkLinks := core.Option("filemode") != "false", core.Option("symlinks") != "false"
@@ -69,13 +71,13 @@ func nativeStatus(r Repo) (Status, error) {
 	}
 
 	st := Status{Known: true}
-	w := walker{root: r.Root, files: map[string]bool{}, dirs: map[string]bool{}}
+	w := walker{root: r.Root, files: set.New[string](), dirs: set.New[string]()}
 	stage0 := map[string]*index.Entry{}
-	conflicted := map[string]bool{}
+	conflicted := set.New[string]()
 	for _, e := range idx.Entries {
-		w.files[e.Name] = true
+		w.files.Add(e.Name)
 		for i := strings.IndexByte(e.Name, '/'); i >= 0; {
-			w.dirs[e.Name[:i]] = true
+			w.dirs.Add(e.Name[:i])
 			j := strings.IndexByte(e.Name[i+1:], '/')
 			if j < 0 {
 				break
@@ -83,7 +85,7 @@ func nativeStatus(r Repo) (Status, error) {
 			i += j + 1
 		}
 		if e.Stage != 0 { // 1-3 are the sides of a merge conflict
-			conflicted[e.Name] = true
+			conflicted.Add(e.Name)
 		} else {
 			stage0[e.Name] = e
 		}
@@ -102,13 +104,14 @@ func nativeStatus(r Repo) (Status, error) {
 		case te.hash != e.Hash || te.mode != uint32(e.Mode):
 			st.Staged++
 		}
-		if !e.SkipWorktree && e.Mode != filemode.Submodule && worktreeChanged(r.Root, e, checkMode, checkLinks) {
+		if !e.SkipWorktree && e.Mode != filemode.Submodule &&
+			worktreeChanged(r.Root, e, checkMode, checkLinks) {
 			st.Modified++
 		}
 	}
 	deleted := map[plumbing.Hash]int{}
 	for name, te := range tree {
-		if stage0[name] == nil && !conflicted[name] {
+		if stage0[name] == nil && !conflicted.Contains(name) {
 			deleted[te.hash]++
 			st.Staged++
 		}
@@ -131,7 +134,7 @@ func nativeStatus(r Repo) (Status, error) {
 }
 
 func openStore(gitDir, common string) *filesystem.Storage {
-	var fs billy.Filesystem = osfs.New(gitDir)
+	fs := billy.Filesystem(osfs.New(gitDir))
 	if common != gitDir {
 		fs = dotgit.NewRepositoryFilesystem(osfs.New(gitDir), osfs.New(common))
 	}
@@ -188,7 +191,8 @@ func worktreeChanged(root string, e *index.Entry, checkMode, checkLinks bool) bo
 		return true
 	}
 	// Same size and mtime: unchanged, as git assumes. Some gits store whole seconds only.
-	if mt := fi.ModTime(); mt.Equal(e.ModifiedAt) || (e.ModifiedAt.Nanosecond() == 0 && mt.Unix() == e.ModifiedAt.Unix()) {
+	if mt := fi.ModTime(); mt.Equal(e.ModifiedAt) ||
+		(e.ModifiedAt.Nanosecond() == 0 && mt.Unix() == e.ModifiedAt.Unix()) {
 		return false
 	}
 	h := sha1.New()
@@ -231,9 +235,14 @@ func readObject(store *filesystem.Storage, h plumbing.Hash) ([]byte, error) {
 }
 
 // flatten lists every file of a tree object as path -> entry.
-func flatten(store *filesystem.Storage, h plumbing.Hash, prefix string, out map[string]treeEntry) error {
+func flatten(
+	store *filesystem.Storage,
+	h plumbing.Hash,
+	prefix string,
+	out map[string]treeEntry,
+) error {
 	if len(prefix) > 4096 { // a tree that contains itself (hashes are not verified)
-		return errors.New("tree too deep at " + h.String())
+		return errorsx.New("tree too deep at " + h.String())
 	}
 	b, err := readObject(store, h)
 	if err != nil {
@@ -243,7 +252,7 @@ func flatten(store *filesystem.Storage, h plumbing.Hash, prefix string, out map[
 		sp := bytes.IndexByte(b, ' ')
 		nul := bytes.IndexByte(b, 0)
 		if sp < 0 || nul < sp || len(b) < nul+21 {
-			return errors.New("malformed tree " + h.String())
+			return errorsx.New("malformed tree " + h.String())
 		}
 		mode, err := strconv.ParseUint(string(b[:sp]), 8, 32)
 		if err != nil {
@@ -301,7 +310,7 @@ func loadCommit(store *filesystem.Storage, h plumbing.Hash) (commit, error) {
 // that holds no tracked file.
 type walker struct {
 	root        string
-	files, dirs map[string]bool // index paths, and every directory above them
+	files, dirs set.Set[string] // index paths, and every directory above them
 }
 
 // scan returns the untracked count under rel; with any it stops at the first one.
@@ -317,13 +326,13 @@ func (w *walker) scan(rel []string, ps []gitignore.Pattern, any bool) int {
 		}
 		path := append(rel[:len(rel):len(rel)], e.Name())
 		key := strings.Join(path, "/")
-		if w.files[key] || m.Match(path, e.IsDir()) {
+		if w.files.Contains(key) || m.Match(path, e.IsDir()) {
 			continue
 		}
 		switch {
 		case !e.IsDir():
 			n++
-		case w.dirs[key]:
+		case w.dirs.Contains(key):
 			n += w.scan(path, ps, false)
 		default:
 			n += w.scan(path, ps, true)
@@ -354,10 +363,13 @@ func basePatterns(common string) []gitignore.Pattern {
 	var ps []gitignore.Pattern
 	if home, err := os.UserHomeDir(); err == nil {
 		global := filepath.Join(home, ".config", "git", "ignore")
-		if x := os.Getenv("XDG_CONFIG_HOME"); x != "" {
+		if x := os.Getenv("XDG_CONFIG_HOME"); x != "" { //nolint:env-root
 			global = filepath.Join(x, "git", "ignore")
 		}
-		if v := readConfig(filepath.Join(home, ".gitconfig")).Section("core").Option("excludesfile"); v != "" {
+		if v := readConfig(
+			filepath.Join(home, ".gitconfig"),
+		).Section("core").
+			Option("excludesfile"); v != "" {
 			if rest, ok := strings.CutPrefix(v, "~/"); ok {
 				v = filepath.Join(home, rest)
 			}
@@ -378,7 +390,11 @@ func readConfig(file string) *gitconfig.Config {
 }
 
 // aheadBehind compares the current branch with its configured upstream; 0, 0 when there is none.
-func aheadBehind(store *filesystem.Storage, gitDir string, cfg *gitconfig.Config) (ahead, behind int) {
+func aheadBehind(
+	store *filesystem.Storage,
+	gitDir string,
+	cfg *gitconfig.Config,
+) (ahead, behind int) {
 	head, _ := os.ReadFile(filepath.Join(gitDir, "HEAD"))
 	branch, ok := strings.CutPrefix(strings.TrimSpace(string(head)), "ref: refs/heads/")
 	if !ok {

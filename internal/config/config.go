@@ -3,11 +3,11 @@ package config
 
 import (
 	"bytes"
-	"fmt"
 	"path/filepath"
 	"strings"
 
 	"github.com/BurntSushi/toml"
+	"github.com/Diaszano/gocore/errorsx"
 )
 
 type Config struct {
@@ -102,17 +102,17 @@ func Parse(data []byte) (*Config, error) {
 	cfg := defaults()
 	md, err := toml.Decode(string(data), &cfg)
 	if err != nil {
-		return nil, fmt.Errorf("config: %w", err)
+		return nil, errorsx.Errorf("config: %w", err)
 	}
 	if un := md.Undecoded(); len(un) > 0 {
 		keys := make([]string, len(un))
 		for i, k := range un {
 			keys[i] = k.String()
 		}
-		return nil, fmt.Errorf("config: unknown keys: %s", strings.Join(keys, ", "))
+		return nil, errorsx.Errorf("config: unknown keys: %s", strings.Join(keys, ", "))
 	}
 	if cfg.Version != 1 {
-		return nil, fmt.Errorf("config: unsupported version %d (want 1)", cfg.Version)
+		return nil, errorsx.Errorf("config: unsupported version %d (want 1)", cfg.Version)
 	}
 	return &cfg, nil
 }

@@ -14,11 +14,13 @@ import (
 
 func ctx(js string) *Context {
 	return &Context{
-		In:    input.Decode(strings.NewReader(js)),
-		Theme: &theme.Theme{Colors: map[string]string{"red": "#ff0000", "yellow": "#ffff00", "green": "#00ff00"}},
-		Bar:   config.Bar{Width: 10, Filled: "▰", Empty: "▱"},
-		Now:   time.Unix(0, 0).UTC(),
-		Env:   func(string) string { return "" },
+		In: input.Decode(strings.NewReader(js)),
+		Theme: &theme.Theme{
+			Colors: map[string]string{"red": "#ff0000", "yellow": "#ffff00", "green": "#00ff00"},
+		},
+		Bar: config.Bar{Width: 10, Filled: "▰", Empty: "▱"},
+		Now: time.Unix(0, 0).UTC(),
+		Env: func(string) string { return "" },
 	}
 }
 
@@ -78,7 +80,14 @@ func TestFormatIconLevels(t *testing.T) {
 }
 
 func TestValueStyles(t *testing.T) {
-	it, _ := Render(ctx(`{"s":"INSERT"}`), &config.Segment{Type: "t_str", Style: "green", ValueStyles: map[string]string{"INSERT": "red"}})
+	it, _ := Render(
+		ctx(`{"s":"INSERT"}`),
+		&config.Segment{
+			Type:        "t_str",
+			Style:       "green",
+			ValueStyles: map[string]string{"INSERT": "red"},
+		},
+	)
 	if it.Spans[0].Style.FG != mustStyle("red").FG {
 		t.Fatal("value style not applied")
 	}
@@ -96,11 +105,17 @@ func TestWhen(t *testing.T) {
 	if _, ok := Render(ctx(`{"n":"60"}`), s); ok {
 		t.Fatal("string is not a number")
 	}
-	anyW := &config.Segment{Type: "t_num", When: &config.When{Any: []config.When{{Field: "x", Eq: true}, {Field: "n", Gte: &gte}}}}
+	anyW := &config.Segment{
+		Type: "t_num",
+		When: &config.When{Any: []config.When{{Field: "x", Eq: true}, {Field: "n", Gte: &gte}}},
+	}
 	if _, ok := Render(ctx(`{"n":60}`), anyW); !ok {
 		t.Fatal("any")
 	}
-	allW := &config.Segment{Type: "t_num", When: &config.When{All: []config.When{{Field: "x", Eq: true}, {Field: "n", Gte: &gte}}}}
+	allW := &config.Segment{
+		Type: "t_num",
+		When: &config.When{All: []config.When{{Field: "x", Eq: true}, {Field: "n", Gte: &gte}}},
+	}
 	if _, ok := Render(ctx(`{"n":60}`), allW); ok {
 		t.Fatal("all needs both")
 	}
@@ -136,13 +151,25 @@ func TestSanitizeStripsFormatCharacters(t *testing.T) {
 }
 
 func TestGroup(t *testing.T) {
-	s := &config.Segment{Type: "group", Open: "(", Close: ")", Sep: " | ", Children: []config.Segment{
-		{Type: "t_str"}, {Type: "text", Text: "⚡fast"}}}
+	s := &config.Segment{
+		Type:  "group",
+		Open:  "(",
+		Close: ")",
+		Sep:   " | ",
+		Children: []config.Segment{
+			{Type: "t_str"}, {Type: "text", Text: "⚡fast"},
+		},
+	}
 	it, ok := Render(ctx(`{"s":"high"}`), s)
 	if !ok || text(it) != "(high | ⚡fast)" {
 		t.Fatal(text(it))
 	}
-	empty := &config.Segment{Type: "group", Open: "(", Close: ")", Children: []config.Segment{{Type: "t_str"}}}
+	empty := &config.Segment{
+		Type:     "group",
+		Open:     "(",
+		Close:    ")",
+		Children: []config.Segment{{Type: "t_str"}},
+	}
 	if _, ok := Render(ctx(`{}`), empty); ok {
 		t.Fatal("empty group must hide")
 	}
@@ -160,11 +187,27 @@ func TestValidate(t *testing.T) {
 	if Validate(bad) == nil {
 		t.Fatal("unknown type")
 	}
-	badStyle := &config.Config{Lines: []config.Line{{Segments: []config.Segment{{Type: "t_str", Style: "bold nosuchcolor"}}}}}
+	badStyle := &config.Config{
+		Lines: []config.Line{
+			{Segments: []config.Segment{{Type: "t_str", Style: "bold nosuchcolor"}}},
+		},
+	}
 	if Validate(badStyle) == nil {
 		t.Fatal("bad style")
 	}
-	ok := &config.Config{Lines: []config.Line{{Segments: []config.Segment{{Type: "t_str", Style: "bold purple", Levels: []config.Level{{At: 1, Style: "red"}}}}}}}
+	ok := &config.Config{
+		Lines: []config.Line{
+			{
+				Segments: []config.Segment{
+					{
+						Type:   "t_str",
+						Style:  "bold purple",
+						Levels: []config.Level{{At: 1, Style: "red"}},
+					},
+				},
+			},
+		},
+	}
 	if err := Validate(ok); err != nil {
 		t.Fatal(err)
 	}

@@ -35,10 +35,21 @@ func cmdDoctor(_ []string, e Env) int {
 	cfg, err := app.LoadConfig(e.Getenv, e.GOOS)
 	switch {
 	case err != nil:
-		report(bad, "config %s: %v (the bar uses preset %s until this is fixed)", cfgPath, err, preset.Default)
+		report(
+			bad,
+			"config %s: %v (the bar uses preset %s until this is fixed)",
+			cfgPath,
+			err,
+			preset.Default,
+		)
 		cfg, _ = app.LoadPreset(preset.Default)
 	case !fileExists(cfgPath):
-		report(warn, "config %s does not exist: using preset %s (csl init creates it)", cfgPath, preset.Default)
+		report(
+			warn,
+			"config %s does not exist: using preset %s (csl init creates it)",
+			cfgPath,
+			preset.Default,
+		)
 	default:
 		report(ok, "config %s", cfgPath)
 	}
@@ -54,7 +65,12 @@ func cmdDoctor(_ []string, e Env) int {
 	if cols == "" {
 		cols = "unknown"
 	}
-	report(ok, "terminal: %s colors, COLUMNS %s", modeName(theme.DetectMode(cfg.ColorMode, e.Getenv)), cols)
+	report(
+		ok,
+		"terminal: %s colors, COLUMNS %s",
+		modeName(theme.DetectMode(cfg.ColorMode, e.Getenv)),
+		cols,
+	)
 
 	if git := lookPath(e, "git"); git != "" {
 		report(ok, "git: %s", git)
@@ -74,9 +90,9 @@ func cmdDoctor(_ []string, e Env) int {
 	const runs = 20
 	var total, worst time.Duration
 	for range runs {
-		t := time.Now()
+		t := time.Now() //nolint:clock-seam
 		renderWith(e, cfg, sample, 0)
-		d := time.Since(t)
+		d := time.Since(t) //nolint:clock-seam
 		total += d
 		worst = max(worst, d)
 	}
@@ -85,7 +101,13 @@ func cmdDoctor(_ []string, e Env) int {
 	if avg > slowRender {
 		mark = warn
 	}
-	report(mark, "render: %s average, %s worst (%d runs, sample data, no git)", avg.Round(time.Microsecond), worst.Round(time.Microsecond), runs)
+	report(
+		mark,
+		"render: %s average, %s worst (%d runs, sample data, no git)",
+		avg.Round(time.Microsecond),
+		worst.Round(time.Microsecond),
+		runs,
+	)
 
 	if failed {
 		return 1
@@ -115,7 +137,12 @@ func checkInstall(e Env, path string, required bool, report func(mark, format st
 		report(ok, "statusLine in %s runs this csl", path)
 		return
 	}
-	report(warn, "statusLine in %s runs %q, not this csl (csl install replaces it)", path, sl.Command)
+	report(
+		warn,
+		"statusLine in %s runs %q, not this csl (csl install replaces it)",
+		path,
+		sl.Command,
+	)
 }
 
 // isSelf reports whether a statusLine command is this binary (path, quoted path or bare name on PATH).

@@ -40,10 +40,18 @@ func TestAddedDirs(t *testing.T) {
 			t.Errorf("%s: %q want %q", js, got, want)
 		}
 	}
-	if got := render1(t, ctx(`{}`), &config.Segment{Type: "added_dirs", ShowEmpty: true, Format: "{value}"}); got != "0" {
+	if got := render1(
+		t,
+		ctx(`{}`),
+		&config.Segment{Type: "added_dirs", ShowEmpty: true, Format: "{value}"},
+	); got != "0" {
 		t.Errorf("show_empty: %q", got)
 	}
-	lv := &config.Segment{Type: "added_dirs", Style: "green", Levels: []config.Level{{At: 2, Style: "red"}}}
+	lv := &config.Segment{
+		Type:   "added_dirs",
+		Style:  "green",
+		Levels: []config.Level{{At: 2, Style: "red"}},
+	}
 	it, _ := Render(ctx(`{"workspace":{"added_dirs":["/a","/b"]}}`), lv)
 	if it.Spans[0].Style.FG != mustStyle("red").FG {
 		t.Error("levels must apply to the count")
@@ -78,13 +86,25 @@ func TestPromptCache(t *testing.T) {
 		t.Errorf("ms timestamp: %q", got)
 	}
 	f := &config.Segment{Type: "prompt_cache", Format: "[{state}|{hit}|{expires}]"}
-	if got := render1(t, ctx(`{"prompt_cache":{"state":"warm","hit_ratio":0.5}}`), f); got != "[warm|50%|]" {
+	if got := render1(
+		t,
+		ctx(`{"prompt_cache":{"state":"warm","hit_ratio":0.5}}`),
+		f,
+	); got != "[warm|50%|]" {
 		t.Errorf("format keys: %q", got)
 	}
-	if got := render1(t, ctx(`{}`), &config.Segment{Type: "prompt_cache", ShowEmpty: true}); got != "cold" {
+	if got := render1(
+		t,
+		ctx(`{}`),
+		&config.Segment{Type: "prompt_cache", ShowEmpty: true},
+	); got != "cold" {
 		t.Errorf("show_empty: %q", got)
 	}
-	vs := &config.Segment{Type: "prompt_cache", Style: "green", ValueStyles: map[string]string{"cold": "red"}}
+	vs := &config.Segment{
+		Type:        "prompt_cache",
+		Style:       "green",
+		ValueStyles: map[string]string{"cold": "red"},
+	}
 	it, _ := Render(ctx(`{"prompt_cache":{"state":"cold"}}`), vs)
 	if it.Spans[0].Style.FG != mustStyle("red").FG {
 		t.Error("value_styles must apply to the state")
@@ -98,7 +118,11 @@ func TestHostUserOS(t *testing.T) {
 	if got := render1(t, ctx(`{}`), &config.Segment{Type: "host"}); got != "mac" {
 		t.Errorf("host: %q", got)
 	}
-	if got := render1(t, ctx(`{}`), &config.Segment{Type: "host", Mode: "full"}); got != "mac.local.lan" {
+	if got := render1(
+		t,
+		ctx(`{}`),
+		&config.Segment{Type: "host", Mode: "full"},
+	); got != "mac.local.lan" {
 		t.Errorf("host full: %q", got)
 	}
 	hostname = func() (string, error) { return "", errors.New("no hostname") }
@@ -138,7 +162,8 @@ func TestHostUserOS(t *testing.T) {
 func TestRotator(t *testing.T) {
 	five := 5
 	s := &config.Segment{Type: "rotator", Interval: &five, Children: []config.Segment{
-		{Type: "text", Text: "a"}, {Type: "t_str"}, {Type: "text", Text: "c", Style: "red"}}}
+		{Type: "text", Text: "a"}, {Type: "t_str"}, {Type: "text", Text: "c", Style: "red"},
+	}}
 	at := func(js string, sec int64) string {
 		c := ctx(js)
 		c.Now = time.Unix(sec, 0)
@@ -162,7 +187,10 @@ func TestRotator(t *testing.T) {
 	if it.Spans[0].Style.FG != mustStyle("red").FG {
 		t.Error("the child keeps its own style")
 	}
-	def := &config.Segment{Type: "rotator", Children: []config.Segment{{Type: "text", Text: "a"}, {Type: "text", Text: "b"}}}
+	def := &config.Segment{
+		Type:     "rotator",
+		Children: []config.Segment{{Type: "text", Text: "a"}, {Type: "text", Text: "b"}},
+	}
 	c.Now = time.Unix(4, 0)
 	if got := render1(t, c, def); got != "a" {
 		t.Errorf("default interval is 5s: %q", got)
@@ -207,7 +235,11 @@ func TestValidateV1x(t *testing.T) {
 }
 
 func TestPromptCacheAbsurdExpiry(t *testing.T) {
-	out := render1(t, ctx(`{"prompt_cache":{"state":"warm","expires_in_seconds":1e308}}`), &config.Segment{Type: "prompt_cache"})
+	out := render1(
+		t,
+		ctx(`{"prompt_cache":{"state":"warm","expires_in_seconds":1e308}}`),
+		&config.Segment{Type: "prompt_cache"},
+	)
 	if out != "warm" {
 		t.Fatalf("%q", out)
 	}

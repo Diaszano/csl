@@ -17,7 +17,8 @@ ok  	github.com/Diaszano/csl/internal/app	2.511s
 
 func TestParse(t *testing.T) {
 	got := parse(strings.NewReader(sample))
-	if len(got) != 2 || len(got["app.BenchmarkRender"]) != 3 || got["app.BenchmarkRenderWithGit"][0] != 65991.5 {
+	if len(got) != 2 || len(got["app.BenchmarkRender"]) != 3 ||
+		got["app.BenchmarkRenderWithGit"][0] != 65991.5 {
 		t.Fatalf("%v", got)
 	}
 }
@@ -44,7 +45,11 @@ func TestCompareFailsAbove20Percent(t *testing.T) {
 }
 
 func TestCompareIgnoresOneSided(t *testing.T) {
-	rows, failed := compare(map[string][]float64{"Old": {1}, "S": {10}}, map[string][]float64{"New": {1000}, "S": {10}}, 1.20)
+	rows, failed := compare(
+		map[string][]float64{"Old": {1}, "S": {10}},
+		map[string][]float64{"New": {1000}, "S": {10}},
+		1.20,
+	)
 	if failed || len(rows) != 3 {
 		t.Fatalf("%+v %v", rows, failed)
 	}

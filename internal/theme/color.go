@@ -26,8 +26,22 @@ var ansiNames = map[string]uint8{
 
 // xterm16 is the standard xterm palette, used to approximate RGB in 16-color mode.
 var xterm16 = [16][3]uint8{
-	{0, 0, 0}, {205, 0, 0}, {0, 205, 0}, {205, 205, 0}, {0, 0, 238}, {205, 0, 205}, {0, 205, 205}, {229, 229, 229},
-	{127, 127, 127}, {255, 0, 0}, {0, 255, 0}, {255, 255, 0}, {92, 92, 255}, {255, 0, 255}, {0, 255, 255}, {255, 255, 255},
+	{0, 0, 0},
+	{205, 0, 0},
+	{0, 205, 0},
+	{205, 205, 0},
+	{0, 0, 238},
+	{205, 0, 205},
+	{0, 205, 205},
+	{229, 229, 229},
+	{127, 127, 127},
+	{255, 0, 0},
+	{0, 255, 0},
+	{255, 255, 0},
+	{92, 92, 255},
+	{255, 0, 255},
+	{0, 255, 255},
+	{255, 255, 255},
 }
 
 var cubeLevels = [6]uint8{0, 95, 135, 175, 215, 255}
@@ -158,7 +172,13 @@ func (c Color) sgr(m Mode, bg bool) string {
 		if bg {
 			p = "48;2;"
 		}
-		return p + strconv.Itoa(int(c.r)) + ";" + strconv.Itoa(int(c.g)) + ";" + strconv.Itoa(int(c.b))
+		return p + strconv.Itoa(
+			int(c.r),
+		) + ";" + strconv.Itoa(
+			int(c.g),
+		) + ";" + strconv.Itoa(
+			int(c.b),
+		)
 	case Mode256:
 		return sgrIndexed(nearest256(c.r, c.g, c.b), bg)
 	default:

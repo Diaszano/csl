@@ -49,7 +49,12 @@ func (m Model) render() string {
 	top := lipgloss.JoinHorizontal(lipgloss.Top, left, right)
 
 	names := preset.SampleNames()
-	head := fmt.Sprintf("── Preview · width %d · sample %s · theme %s ", m.previewWidth, names[m.scenario%len(names)], m.cfg.Theme)
+	head := fmt.Sprintf(
+		"── Preview · width %d · sample %s · theme %s ",
+		m.previewWidth,
+		names[m.scenario%len(names)],
+		m.cfg.Theme,
+	)
 	status := m.status
 	if m.mode == modeConfirm {
 		status = m.confirmText()
@@ -57,7 +62,15 @@ func (m Model) render() string {
 	if m.dirty && status == "" {
 		status = "unsaved changes"
 	}
-	return lipgloss.JoinVertical(lipgloss.Left, top, head, m.preview(), "", status, dim.Render(help))
+	return lipgloss.JoinVertical(
+		lipgloss.Left,
+		top,
+		head,
+		m.preview(),
+		"",
+		status,
+		dim.Render(help),
+	)
 }
 
 func box(title, body string, w int) string {

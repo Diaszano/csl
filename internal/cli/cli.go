@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Diaszano/gocore/errorsx"
+
 	"github.com/Diaszano/csl/internal/app"
 	"github.com/Diaszano/csl/internal/config"
 	"github.com/Diaszano/csl/internal/input"
@@ -142,10 +144,15 @@ func writeConfig(e Env, name string, force bool, padding int) (string, error) {
 	}
 	path := config.Path(e.Getenv, e.GOOS)
 	if _, err := os.Stat(path); err == nil && !force {
-		return "", fmt.Errorf("%s already exists (use --force to overwrite)", path)
+		return "", errorsx.Errorf("%s already exists (use --force to overwrite)", path)
 	}
 	if padding > 0 {
-		b = bytes.Replace(b, []byte("version = 1\n"), fmt.Appendf(nil, "version = 1\npadding = %d\n", padding), 1)
+		b = bytes.Replace(
+			b,
+			[]byte("version = 1\n"),
+			fmt.Appendf(nil, "version = 1\npadding = %d\n", padding),
+			1,
+		)
 	}
 	return path, writeFile(path, b)
 }
@@ -165,7 +172,11 @@ func writeFile(path string, data []byte) error {
 func cmdPreview(args []string, e Env) int {
 	fs := flags("preview", e)
 	in := fs.String("input", "", "session JSON file")
-	sample := fs.String("sample", "full", "built-in sample: "+strings.Join(preset.SampleNames(), ", "))
+	sample := fs.String(
+		"sample",
+		"full",
+		"built-in sample: "+strings.Join(preset.SampleNames(), ", "),
+	)
 	name := fs.String("preset", "", "built-in preset (default: your config)")
 	width := fs.Int("width", 0, "terminal columns (0: no truncation)")
 	if fs.Parse(args) != nil {
@@ -196,7 +207,12 @@ func pickConfig(e Env, name string) (*config.Config, error) {
 	}
 	cfg, err := app.LoadConfig(e.Getenv, e.GOOS)
 	if err != nil {
-		fmt.Fprintf(e.Stderr, "csl: your config is invalid (%v); showing preset %s\n", err, preset.Default)
+		fmt.Fprintf(
+			e.Stderr,
+			"csl: your config is invalid (%v); showing preset %s\n",
+			err,
+			preset.Default,
+		)
 		return app.LoadPreset(preset.Default)
 	}
 	return cfg, nil

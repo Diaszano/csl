@@ -13,8 +13,11 @@ func TestDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Theme != "catppuccin-mocha" || c.ColorMode != "auto" || c.TimeoutMS != 80 || c.Separator != " " ||
-		c.Bar.Width != 10 || c.Bar.Filled != "▰" || c.Bar.Empty != "▱" {
+	if c.Theme != "catppuccin-mocha" || c.ColorMode != "auto" || c.TimeoutMS != 80 ||
+		c.Separator != " " ||
+		c.Bar.Width != 10 ||
+		c.Bar.Filled != "▰" ||
+		c.Bar.Empty != "▱" {
 		t.Fatalf("%+v", c)
 	}
 }
@@ -40,7 +43,8 @@ segments = [ { type = "group", glue = true, punct_style = "muted", open = "(", c
 		t.Fatal(err)
 	}
 	g := c.Lines[0].Segments[0]
-	if !g.Glue || g.PunctStyle != "muted" || g.Open != "(" || len(g.Children) != 2 || g.Children[1].Type != "fast" {
+	if !g.Glue || g.PunctStyle != "muted" || g.Open != "(" || len(g.Children) != 2 ||
+		g.Children[1].Type != "fast" {
 		t.Fatalf("%+v", g)
 	}
 }
@@ -55,16 +59,41 @@ func TestRejects(t *testing.T) {
 
 func TestPath(t *testing.T) {
 	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
-	if p := Path(env(map[string]string{"CSL_CONFIG": "/x.toml", "HOME": "/h"}), "linux"); p != "/x.toml" {
+	if p := Path(
+		env(map[string]string{"CSL_CONFIG": "/x.toml", "HOME": "/h"}),
+		"linux",
+	); p != "/x.toml" {
 		t.Fatal(p)
 	}
-	if p := Path(env(map[string]string{"XDG_CONFIG_HOME": "/xdg", "HOME": "/h"}), "linux"); p != filepath.Join("/xdg", "csl", "config.toml") {
+	if p := Path(
+		env(map[string]string{"XDG_CONFIG_HOME": "/xdg", "HOME": "/h"}),
+		"linux",
+	); p != filepath.Join(
+		"/xdg",
+		"csl",
+		"config.toml",
+	) {
 		t.Fatal(p)
 	}
-	if p := Path(env(map[string]string{"HOME": "/h"}), "darwin"); p != filepath.Join("/h", ".config", "csl", "config.toml") {
+	if p := Path(
+		env(map[string]string{"HOME": "/h"}),
+		"darwin",
+	); p != filepath.Join(
+		"/h",
+		".config",
+		"csl",
+		"config.toml",
+	) {
 		t.Fatal(p)
 	}
-	if p := Path(env(map[string]string{"APPDATA": `C:\Users\u\AppData\Roaming`, "HOME": "/h"}), "windows"); p != filepath.Join(`C:\Users\u\AppData\Roaming`, "csl", "config.toml") {
+	if p := Path(
+		env(map[string]string{"APPDATA": `C:\Users\u\AppData\Roaming`, "HOME": "/h"}),
+		"windows",
+	); p != filepath.Join(
+		`C:\Users\u\AppData\Roaming`,
+		"csl",
+		"config.toml",
+	) {
 		t.Fatal(p)
 	}
 }
@@ -123,7 +152,8 @@ func TestEncodeKeepsExplicitZeroPointers(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := c.Lines[0].Segments[0]
-	if s.Decimals == nil || s.When.Gt == nil || s.When.Lt == nil || s.When.Gte == nil || s.When.Lte == nil {
+	if s.Decimals == nil || s.When.Gt == nil || s.When.Lt == nil || s.When.Gte == nil ||
+		s.When.Lte == nil {
 		t.Fatalf("zero pointers dropped:\n%s", out)
 	}
 }
@@ -142,7 +172,9 @@ func TestEncodeKeepsInterval(t *testing.T) {
 	if iv := c.Lines[0].Segments[0].Interval; iv == nil || *iv != 7 {
 		t.Fatalf("interval lost:\n%s", out)
 	}
-	if plain, _ := Parse([]byte("version = 1\n[[line]]\nsegments = [ { type = \"os\" } ]\n")); plain.Lines[0].Segments[0].Interval != nil {
+	if plain, _ := Parse(
+		[]byte("version = 1\n[[line]]\nsegments = [ { type = \"os\" } ]\n"),
+	); plain.Lines[0].Segments[0].Interval != nil {
 		t.Fatal("unset interval must stay nil")
 	}
 }

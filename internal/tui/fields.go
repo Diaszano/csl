@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -9,6 +8,7 @@ import (
 	"unicode"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/Diaszano/gocore/errorsx"
 
 	"github.com/Diaszano/csl/internal/config"
 	"github.com/Diaszano/csl/internal/preset"
@@ -31,26 +31,35 @@ type field struct {
 }
 
 func text(name string, p func(*config.Segment) *string) field {
-	return field{name, kindText,
+	return field{
+		name, kindText,
 		func(s *config.Segment) string { return *p(s) },
-		func(s *config.Segment, v string) error { *p(s) = v; return nil }}
+		func(s *config.Segment, v string) error { *p(s) = v; return nil },
+	}
 }
 
 func toggle(name string, p func(*config.Segment) *bool) field {
-	return field{name, kindToggle,
+	return field{
+		name, kindToggle,
 		func(s *config.Segment) string { return strconv.FormatBool(*p(s)) },
-		func(s *config.Segment, _ string) error { *p(s) = !*p(s); return nil }}
+		func(s *config.Segment, _ string) error { *p(s) = !*p(s); return nil },
+	}
 }
 
 var fields = []field{
 	{"type", kindType, func(s *config.Segment) string { return s.Type }, nil},
-	{"style", kindText, func(s *config.Segment) string { return s.Style }, func(s *config.Segment, v string) error {
-		if err := theme.ValidStyle(v); err != nil {
-			return err
-		}
-		s.Style = v
-		return nil
-	}},
+	{
+		"style",
+		kindText,
+		func(s *config.Segment) string { return s.Style },
+		func(s *config.Segment, v string) error {
+			if err := theme.ValidStyle(v); err != nil {
+				return err
+			}
+			s.Style = v
+			return nil
+		},
+	},
 	text("format", func(s *config.Segment) *string { return &s.Format }),
 	text("label", func(s *config.Segment) *string { return &s.Label }),
 	text("text", func(s *config.Segment) *string { return &s.Text }),
@@ -58,14 +67,19 @@ var fields = []field{
 	text("mode", func(s *config.Segment) *string { return &s.Mode }),
 	text("icon", func(s *config.Segment) *string { return &s.Icon }),
 	text("link", func(s *config.Segment) *string { return &s.Link }),
-	{"priority", kindText, func(s *config.Segment) string { return strconv.Itoa(s.Priority) }, func(s *config.Segment, v string) error {
-		n, err := strconv.Atoi(strings.TrimSpace(v))
-		if err != nil {
-			return errors.New("priority must be a whole number")
-		}
-		s.Priority = n
-		return nil
-	}},
+	{
+		"priority",
+		kindText,
+		func(s *config.Segment) string { return strconv.Itoa(s.Priority) },
+		func(s *config.Segment, v string) error {
+			n, err := strconv.Atoi(strings.TrimSpace(v))
+			if err != nil {
+				return errorsx.New("priority must be a whole number")
+			}
+			s.Priority = n
+			return nil
+		},
+	},
 	toggle("show_empty", func(s *config.Segment) *bool { return &s.ShowEmpty }),
 	toggle("glue", func(s *config.Segment) *bool { return &s.Glue }),
 	{"levels", kindText, levelsText, setLevels},
@@ -94,7 +108,7 @@ func setLevels(s *config.Segment, v string) error {
 		at, style, ok := strings.Cut(part, ":")
 		n, err := strconv.ParseFloat(strings.TrimSpace(at), 64)
 		if !ok || err != nil {
-			return fmt.Errorf("%q: use number:style, e.g. 70:yellow", part)
+			return errorsx.Errorf("%q: use number:style, e.g. 70:yellow", part)
 		}
 		style = strings.TrimSpace(style)
 		if err := theme.ValidStyle(style); err != nil {

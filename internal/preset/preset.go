@@ -3,10 +3,11 @@ package preset
 
 import (
 	"embed"
-	"fmt"
 	"io/fs"
 	"slices"
 	"strings"
+
+	"github.com/Diaszano/gocore/errorsx"
 
 	"github.com/Diaszano/csl/internal/theme"
 )
@@ -19,7 +20,7 @@ const Default = "catppuccin-3l"
 
 func read(dir, name string) ([]byte, error) {
 	if strings.ContainsAny(name, `/\.`) {
-		return nil, fmt.Errorf("invalid %s name %q", dir, name)
+		return nil, errorsx.Errorf("invalid %s name %q", dir, name)
 	}
 	ext := ".toml"
 	if dir == "samples" {
@@ -27,7 +28,7 @@ func read(dir, name string) ([]byte, error) {
 	}
 	b, err := files.ReadFile(dir + "/" + name + ext)
 	if err != nil {
-		return nil, fmt.Errorf("unknown %s %q", strings.TrimSuffix(dir, "s"), name)
+		return nil, errorsx.Errorf("unknown %s %q", strings.TrimSuffix(dir, "s"), name)
 	}
 	return b, nil
 }
