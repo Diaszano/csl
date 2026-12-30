@@ -1,0 +1,4 @@
+# CHANGELOG.md is generated: commit hashes read as typos.
+[files]
+# docs/superpowers holds working notes in Portuguese.
+extend-exclude = ["CHANGELOG.md", "docs/superpowers"]

@@ -1,5 +1,10 @@
 # csl
 
+[![CI](https://github.com/Diaszano/csl/actions/workflows/ci.yml/badge.svg)](https://github.com/Diaszano/csl/actions/workflows/ci.yml)
+![Coverage](https://img.shields.io/badge/coverage-88.4%25-brightgreen)
+[![Release](https://img.shields.io/github/v/release/Diaszano/csl)](https://github.com/Diaszano/csl/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
+
 A fast status line for [Claude Code](https://code.claude.com/docs/en/statusline), in a single Go binary, with a builder that runs in your terminal.
 
 ```text
@@ -11,6 +16,8 @@ A fast status line for [Claude Code](https://code.claude.com/docs/en/statusline)
 - **One static binary.** No `jq`, `bash`, Python or Node at runtime. `git` is used when present and replaced by a built-in implementation when it is not.
 - **Fast.** A render takes well under a millisecond of work; the git status is cached, bounded by a timeout, and refreshed in the background for slow repositories.
 - **Configurable.** A TOML file describes lines and segments; `csl edit` edits it with a live preview.
+
+**[Build yours in the browser](https://diaszano.github.io/csl/)**, then apply it with one command.
 
 ## Install
 
@@ -86,17 +93,25 @@ A broken config never blanks the bar: csl falls back to the default preset and `
 
 ## Development
 
-```sh
-go test ./...                       # unit, golden and binary tests
-go test ./internal/app -update      # rewrite golden files after an intended change
-go test -run '^$' -bench . ./internal/app ./internal/gitinfo
+Tools and tasks are managed by [mise](https://mise.jdx.dev).
+
+```bash
+mise install       # install Go and the linters
+mise run hooks     # install the git hooks, once per clone
+mise run fmt       # format the code
+mise run test      # race tests of the changed packages
+mise run coverage  # every test, coverage.html; fails below 80%
+mise run golden    # rewrite golden files after an intended render change
+mise run bench     # benchmarks of the render and git paths
+mise run serve     # build the site and serve it at http://localhost:8080
+mise run ci        # everything CI runs
 ```
 
-CI runs the tests on Linux, macOS and Windows, checks that the binary stays under 15 MB, and fails a pull request whose benchmarks regress by more than 20 %.
+CI also runs the tests on macOS and Windows, checks that the binary stays under 15 MB, and fails a pull request whose benchmarks regress by more than 20 %.
 
-With [mise](https://mise.jdx.dev) installed, `mise install` gets the pinned Go, GoReleaser, actionlint and shellcheck, and `mise run ci` runs what the CI `quality` job runs.
+The site is in `web/`. Its preview is this renderer compiled to WebAssembly (`cmd/csl-wasm`), and it is published to GitHub Pages after CI passes on `main`.
 
-Pull requests need a branch named `<type>/<kebab-case>` and [Conventional Commits](https://www.conventionalcommits.org/) in the title and in every commit. Each push to `main` runs semantic-release: a `feat` or `fix` since the last version cuts a new one, updates `CHANGELOG.md`, and GoReleaser adds the binaries to the release.
+Pull requests need a branch named `<type>/<kebab-case>` and [Conventional Commits](https://www.conventionalcommits.org/) in the title and in every commit. After CI passes on `main`, semantic-release publishes a version for a `feat` or `fix`, and GoReleaser adds the binaries. Any other merge becomes a pre-release.
 
 ## License
 

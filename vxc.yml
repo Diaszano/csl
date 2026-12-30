@@ -1,0 +1,16 @@
+fmt:
+  enable: [gci, gofumpt, golines]
+  settings:
+    gci:
+      sections: [standard, default, blank, dot, localmodule]
+    golines:
+      max-len: 100
+
+lint:
+  extends: [vxc:recommended]
+  rules:
+    # Off on purpose: doc-comment would delete the "why" comments of unexported code, and
+    # layout would move everything out of internal/.
+    layout: off
+    doc-comment: off
+  typed: [govet, staticcheck]

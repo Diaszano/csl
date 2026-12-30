@@ -33,15 +33,19 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup project
         uses: Diaszano/workflows/actions/setup@v2
         with:
           install: go mod download
-          cache-paths: ~/go/pkg/mod
+          cache-paths: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
           cache-key-files: go.sum
 
-      # The same task runs locally: fmt-check, lint, test and build of mise.toml
+      # The same task runs locally: ci task of mise.toml
       - name: Format, lint, test and build
         run: mise run ci
 
