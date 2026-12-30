@@ -49,7 +49,8 @@ var cubeLevels = [6]uint8{0, 95, 135, 175, 215, 255}
 // parseLiteral accepts "#rrggbb" or an index 0-255.
 func parseLiteral(s string) (Color, bool) {
 	if len(s) == 7 && s[0] == '#' {
-		v, err := strconv.ParseUint(s[1:], 16, 32)
+		// 6 hex digits fit in 24 bits, so the uint8 casts below cannot overflow.
+		v, err := strconv.ParseUint(s[1:], 16, 24)
 		if err != nil {
 			return Color{}, false
 		}
