@@ -4,13 +4,13 @@ go 1.27
 
 require (
 	charm.land/bubbles/v2 v2.2.2
-	charm.land/bubbletea/v2 v2.3.0
+	charm.land/bubbletea/v2 v2.4.1
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/BurntSushi/toml v1.6.0
 	github.com/Diaszano/gocore v1.1.0
 	github.com/go-git/go-billy/v5 v5.9.2
-	github.com/go-git/go-git/v5 v5.19.4
-	github.com/mattn/go-runewidth v0.0.33
+	github.com/go-git/go-git/v5 v5.19.5
+	github.com/mattn/go-runewidth v0.0.34
 )
 
 require (
