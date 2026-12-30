@@ -134,7 +134,14 @@ func init() {
 		if !okO || !okN || owner == "" || name == "" {
 			return Result{}, false
 		}
-		r := Result{Vals: map[string]string{"value": owner + "/" + name, "owner": owner, "name": name, "host": host}}
+		r := Result{
+			Vals: map[string]string{
+				"value": owner + "/" + name,
+				"owner": owner,
+				"name":  name,
+				"host":  host,
+			},
+		}
 		if host != "" {
 			r.Link = "https://" + host + "/" + owner + "/" + name
 		}
@@ -153,7 +160,10 @@ func init() {
 		state, _ := firstStr(c, s, "pr.review_state")
 		url, _ := c.In.Str("pr.url")
 		return Result{
-			Vals: map[string]string{"value": mark + strconv.FormatFloat(n, 'f', -1, 64), "state": state},
+			Vals: map[string]string{
+				"value": mark + strconv.FormatFloat(n, 'f', -1, 64),
+				"state": state,
+			},
 			Key:  state,
 			Link: url,
 		}, true

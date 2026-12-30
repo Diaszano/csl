@@ -12,7 +12,6 @@ import (
 	"github.com/mattn/go-runewidth"
 
 	"github.com/Diaszano/csl/internal/preset"
-
 	"github.com/Diaszano/csl/internal/settings"
 )
 
@@ -29,8 +28,16 @@ func newEnv(t *testing.T) *testEnv {
 	home := t.TempDir()
 	exe := filepath.Join(t.TempDir(), "csl")
 	os.WriteFile(exe, []byte("bin"), 0o755)
-	te := &testEnv{out: &bytes.Buffer{}, err: &bytes.Buffer{}, home: home,
-		vars: map[string]string{"HOME": home, "CSL_CACHE_DIR": filepath.Join(home, "cache"), "PATH": ""}}
+	te := &testEnv{
+		out:  &bytes.Buffer{},
+		err:  &bytes.Buffer{},
+		home: home,
+		vars: map[string]string{
+			"HOME":          home,
+			"CSL_CACHE_DIR": filepath.Join(home, "cache"),
+			"PATH":          "",
+		},
+	}
 	te.Env = Env{
 		Stdin:  strings.NewReader(""),
 		Stdout: te.out, Stderr: te.err,
@@ -54,7 +61,11 @@ func plain(s string) string { return ansiRE.ReplaceAllString(s, "") }
 
 func TestUnknownCommandExit2(t *testing.T) {
 	te := newEnv(t)
-	if code := Main([]string{"bogus"}, te.Env); code != 2 || !strings.Contains(te.err.String(), "bogus") {
+	if code := Main(
+		[]string{"bogus"},
+		te.Env,
+	); code != 2 ||
+		!strings.Contains(te.err.String(), "bogus") {
 		t.Fatal(code, te.err.String())
 	}
 	if code := Main([]string{"init", "--nope"}, te.Env); code != 2 {
@@ -64,14 +75,22 @@ func TestUnknownCommandExit2(t *testing.T) {
 
 func TestHelp(t *testing.T) {
 	te := newEnv(t)
-	if code := Main([]string{"help"}, te.Env); code != 0 || !strings.Contains(te.out.String(), "install") {
+	if code := Main(
+		[]string{"help"},
+		te.Env,
+	); code != 0 ||
+		!strings.Contains(te.out.String(), "install") {
 		t.Fatal(code, te.out.String())
 	}
 }
 
 func TestVersion(t *testing.T) {
 	te := newEnv(t)
-	if code := Main([]string{"version"}, te.Env); code != 0 || !strings.HasPrefix(te.out.String(), "csl ") {
+	if code := Main(
+		[]string{"version"},
+		te.Env,
+	); code != 0 ||
+		!strings.HasPrefix(te.out.String(), "csl ") {
 		t.Fatal(code, te.out.String())
 	}
 }
@@ -92,7 +111,11 @@ func TestInitRefusesOverwrite(t *testing.T) {
 	te := newEnv(t)
 	Main([]string{"init"}, te.Env)
 	os.WriteFile(te.configPath(), []byte("mine"), 0o644)
-	if code := Main([]string{"init"}, te.Env); code != 1 || !strings.Contains(te.err.String(), "--force") {
+	if code := Main(
+		[]string{"init"},
+		te.Env,
+	); code != 1 ||
+		!strings.Contains(te.err.String(), "--force") {
 		t.Fatal(code, te.err.String())
 	}
 	if b, _ := os.ReadFile(te.configPath()); string(b) != "mine" {
@@ -170,7 +193,11 @@ func TestSamplesRender(t *testing.T) {
 	}
 	for _, n := range preset.SampleNames() {
 		te := newEnv(t)
-		if code := Main([]string{"preview", "--sample", n}, te.Env); code != 0 || !strings.Contains(plain(te.out.String()), "▸") {
+		if code := Main(
+			[]string{"preview", "--sample", n},
+			te.Env,
+		); code != 0 ||
+			!strings.Contains(plain(te.out.String()), "▸") {
 			t.Errorf("%s: %d %q %q", n, code, te.out.String(), te.err.String())
 		}
 	}
@@ -178,7 +205,11 @@ func TestSamplesRender(t *testing.T) {
 
 func TestEditNeedsTerminal(t *testing.T) {
 	te := newEnv(t)
-	if code := Main([]string{"edit"}, te.Env); code != 1 || !strings.Contains(te.err.String(), "terminal") {
+	if code := Main(
+		[]string{"edit"},
+		te.Env,
+	); code != 1 ||
+		!strings.Contains(te.err.String(), "terminal") {
 		t.Fatal(code, te.err.String())
 	}
 }

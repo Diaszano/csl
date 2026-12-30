@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>csl: a status line for Claude Code</title>
+  <meta name="description" content="A fast status line for Claude Code in a single Go binary. Build yours in the browser and install it with one command.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23f5a524' d='M0 0h9l7 8-7 8H0l5-8z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script src="wasm_exec.js" defer></script>
+  <script src="app.js" type="module"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="#">csl</a>
+      <nav aria-label="Main">
+        <a href="#builder" id="nav-builder">Builder</a>
+        <a href="#about">About</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/Diaszano/csl">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <h1 id="hero-title">The bar under Claude Code, your way.</h1>
+          <p class="lede">csl is a status line in a single Go binary: model, directory, git, context, rate limits and cost. Design it below, then paste one command in your terminal.</p>
+          <p class="cta">
+            <a class="btn primary" href="#builder" id="cta-builder">Build your status line</a>
+            <a href="#install">Install</a>
+          </p>
+        </div>
+        <div class="terminal hero-term">
+          <pre id="hero-preview">Loading preview...</pre>
+        </div>
+        <div class="gets">
+          <p><strong>What you get</strong></p>
+          <ul>
+            <li>Model, directory, git, context, rate limits and cost, on as many lines as you need.</li>
+            <li>Presets and themes, with a color and style for each segment.</li>
+            <li>One command to apply the design, and a link that holds it.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="builder" aria-labelledby="builder-title">
+        <div class="bench">
+          <div class="bench-head">
+            <h2 id="builder-title">Builder</h2>
+          </div>
+          <div id="app" hidden>
+            <div class="preview-bar">
+              <div class="terminal">
+                <pre id="preview" role="img" aria-label="Preview of the status line"></pre>
+              </div>
+              <p id="error" class="error" role="alert" hidden></p>
+              <p id="theme-note" class="note" hidden></p>
+            </div>
+
+            <div class="bench-body">
+              <div class="block">
+                <fieldset>
+                  <legend class="block-title">Preset</legend>
+                  <div id="gallery" class="gallery"></div>
+                </fieldset>
+              </div>
+
+              <div class="block">
+                <fieldset>
+                  <legend class="block-title">Theme</legend>
+                  <div id="themes" class="theme-list"></div>
+                </fieldset>
+              </div>
+
+              <div class="block">
+                <h3 id="options-title">Options</h3>
+                <div class="options" role="group" aria-labelledby="options-title">
+                  <div class="tool">
+                    <label for="sample">Session</label>
+                    <select id="sample"></select>
+                  </div>
+                  <div class="tool tool-sep">
+                    <label for="separator">Separator</label>
+                    <input id="separator" spellcheck="false" placeholder="none" aria-describedby="separator-hint">
+                    <span id="separator-hint" class="hint">Text between segments. A space by default.</span>
+                  </div>
+                  <div class="tool tool-width">
+                    <label for="width">Width</label>
+                    <div class="range">
+                      <input id="width" type="range" min="40" max="160" value="110">
+                      <output id="width-out" for="width"></output>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="block lines-col">
+                <h3>Lines</h3>
+                <p class="note">Drag segments to reorder them, or select one and use the move buttons.</p>
+                <div id="lines"></div>
+                <button type="button" id="add-line" class="add-line">Add line</button>
+              </div>
+
+              <div id="editor">
+                <p class="empty">Select a segment to edit its colors and options.</p>
+              </div>
+
+              <div class="block">
+                <h3 id="take-title">Take it home</h3>
+                <div class="take-row">
+                  <pre id="command" class="cmd"></pre>
+                  <button type="button" id="cmd-more" aria-expanded="false" aria-controls="command">Show full command</button>
+                  <button type="button" class="primary" data-copy="command" aria-label="Copy the apply command">Copy</button>
+                </div>
+                <div class="take-foot">
+                  <ol class="steps">
+                    <li>Install csl (<a href="#install">see how</a>) and run <code>csl install</code>.</li>
+                    <li>Paste the command above into your terminal. An existing config is kept as <code>config.toml.bak</code>.</li>
+                  </ol>
+                  <button type="button" id="copy-link">Copy link to this design</button>
+                </div>
+              </div>
+
+              <div class="block after">
+                <p class="note">This is the same renderer the binary runs, compiled to WebAssembly, with a made-up session and repository.</p>
+
+                <details>
+                  <summary>config.toml</summary>
+                  <div class="copy"><pre id="toml"></pre><button type="button" data-copy="toml" aria-label="Copy config.toml">Copy</button></div>
+                </details>
+                <details>
+                  <summary>Import a design</summary>
+                  <label for="import-text">Paste a <code>csl2:</code> string or a config.toml</label>
+                  <textarea id="import-text" rows="5" spellcheck="false"></textarea>
+                  <button type="button" id="import">Import</button>
+                </details>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="about" aria-labelledby="about-title">
+        <h2 id="about-title">About</h2>
+        <div class="about">
+          <p class="lead">csl is one static binary, configured by one plain TOML file.</p>
+          <dl class="facts">
+            <div><dt>One static binary</dt><dd>No jq, bash, Python or Node at run time. git is used when present and replaced by a built-in implementation when it is not.</dd></div>
+            <div><dt>Fast</dt><dd>A render is well under a millisecond of work. The git status is cached, bounded by a timeout and refreshed in the background in slow repositories.</dd></div>
+            <div><dt>Plain configuration</dt><dd>A TOML file describes lines and segments. Edit it by hand, with <code>csl edit</code> in the terminal, or here.</dd></div>
+            <div><dt>Never blank</dt><dd>A broken config falls back to the default preset, and <code>csl doctor</code> says why.</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section id="install" aria-labelledby="install-title">
+        <h2 id="install-title">Install</h2>
+        <div class="install">
+          <div class="install-row">
+            <h3>macOS</h3>
+            <div class="copy"><pre id="i-brew">brew install --cask diaszano/tap/csl</pre><button type="button" data-copy="i-brew" aria-label="Copy the macOS command">Copy</button></div>
+          </div>
+          <div class="install-row">
+            <h3>Windows</h3>
+            <div class="copy"><pre id="i-scoop">scoop bucket add diaszano https://github.com/Diaszano/scoop-bucket
+scoop install csl</pre><button type="button" data-copy="i-scoop" aria-label="Copy the Windows commands">Copy</button></div>
+          </div>
+          <div class="install-row">
+            <h3>Any platform with Go</h3>
+            <div class="copy"><pre id="i-go">go install github.com/Diaszano/csl/cmd/csl@latest</pre><button type="button" data-copy="i-go" aria-label="Copy the Go command">Copy</button></div>
+          </div>
+        </div>
+        <p>Or download an archive from the <a href="https://github.com/Diaszano/csl/releases">releases page</a>. Then run <code>csl install</code> to point Claude Code at it.</p>
+      </section>
+    </div>
+  </main>
+
+  <p id="announce" class="sr-only" aria-live="polite"></p>
+
+  <footer>
+    <div class="wrap">
+      <p>MIT license. csl is not affiliated with Anthropic.</p>
+      <p><a href="https://github.com/Diaszano/csl">GitHub</a></p>
+    </div>
+  </footer>
+</body>
+</html>

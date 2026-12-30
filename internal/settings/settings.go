@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/Diaszano/gocore/errorsx"
 )
 
 const key = "statusLine"
@@ -52,7 +54,8 @@ func Command(exe, goos string) string {
 		exe = strings.ReplaceAll(exe, `\`, "/")
 	}
 	plain := strings.IndexFunc(exe, func(r rune) bool {
-		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("/._-+:@%,", r))
+		return (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') &&
+			!strings.ContainsRune("/._-+:@%,", r)
 	}) < 0
 	switch {
 	case plain:
@@ -76,7 +79,7 @@ func parse(b []byte) ([]pair, error) {
 	}
 	dec := json.NewDecoder(bytes.NewReader(b))
 	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
-		return nil, errors.New("top level is not a JSON object")
+		return nil, errorsx.New("top level is not a JSON object")
 	}
 	var out []pair
 	seen := false
@@ -92,7 +95,7 @@ func parse(b []byte) ([]pair, error) {
 		}
 		if k == key {
 			if seen {
-				return nil, fmt.Errorf("duplicate %q key", key)
+				return nil, errorsx.Errorf("duplicate %q key", key)
 			}
 			seen = true
 		}
@@ -102,7 +105,7 @@ func parse(b []byte) ([]pair, error) {
 		return nil, err
 	}
 	if _, err := dec.Token(); err != io.EOF {
-		return nil, errors.New("unexpected data after the JSON object")
+		return nil, errorsx.New("unexpected data after the JSON object")
 	}
 	return out, nil
 }
@@ -122,7 +125,11 @@ func load(path string) ([]pair, []byte, fs.FileMode, bool, error) {
 	}
 	pairs, err := parse(b)
 	if err != nil {
-		return nil, nil, 0, false, fmt.Errorf("%s is not valid JSON (%v); nothing was changed", path, err)
+		return nil, nil, 0, false, errorsx.Errorf(
+			"%s is not valid JSON (%v); nothing was changed",
+			path,
+			err,
+		)
 	}
 	return pairs, b, mode, true, nil
 }
@@ -215,7 +222,14 @@ func WriteBackup(name string, data []byte, mode fs.FileMode) (string, error) {
 	}
 }
 
-func save(path string, pairs []pair, orig []byte, mode fs.FileMode, existed bool, now time.Time) (changed bool, backup string, err error) {
+func save(
+	path string,
+	pairs []pair,
+	orig []byte,
+	mode fs.FileMode,
+	existed bool,
+	now time.Time,
+) (changed bool, backup string, err error) {
 	var raw bytes.Buffer
 	raw.WriteByte('{')
 	for i, p := range pairs {
@@ -241,7 +255,11 @@ func save(path string, pairs []pair, orig []byte, mode fs.FileMode, existed bool
 		return false, "", err
 	}
 	if existed {
-		if backup, err = WriteBackup(path+".csl-backup-"+now.Format("20060102-150405"), orig, mode); err != nil {
+		if backup, err = WriteBackup(
+			path+".csl-backup-"+now.Format("20060102-150405"),
+			orig,
+			mode,
+		); err != nil {
 			return false, "", err
 		}
 	}

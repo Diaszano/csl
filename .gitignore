@@ -2,3 +2,15 @@
 /csl
 /dist/
 .superpowers/
+coverage.html
+*.out
+.env
+.env.*
+!.env.example
+mise.local.toml
+.DS_Store
+.claude/settings.local.json
+.code-review-graph/
+.serena/
+/web/csl.wasm
+/web/wasm_exec.js

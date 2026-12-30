@@ -48,13 +48,36 @@ func backups(t *testing.T, p string) []string {
 
 func TestPathVariants(t *testing.T) {
 	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
-	if got := Path(env(map[string]string{"HOME": "/h"}), false, "/w"); got != filepath.Join("/h", ".claude", "settings.json") {
+	if got := Path(
+		env(map[string]string{"HOME": "/h"}),
+		false,
+		"/w",
+	); got != filepath.Join(
+		"/h",
+		".claude",
+		"settings.json",
+	) {
 		t.Fatal(got)
 	}
-	if got := Path(env(map[string]string{"HOME": "/h", "CLAUDE_CONFIG_DIR": "/c"}), false, "/w"); got != filepath.Join("/c", "settings.json") {
+	if got := Path(
+		env(map[string]string{"HOME": "/h", "CLAUDE_CONFIG_DIR": "/c"}),
+		false,
+		"/w",
+	); got != filepath.Join(
+		"/c",
+		"settings.json",
+	) {
 		t.Fatal(got)
 	}
-	if got := Path(env(map[string]string{"HOME": "/h"}), true, "/w"); got != filepath.Join("/w", ".claude", "settings.json") {
+	if got := Path(
+		env(map[string]string{"HOME": "/h"}),
+		true,
+		"/w",
+	); got != filepath.Join(
+		"/w",
+		".claude",
+		"settings.json",
+	) {
 		t.Fatal(got)
 	}
 }
@@ -85,7 +108,11 @@ func TestInstallEmptyFile(t *testing.T) {
 
 func TestInstallKeepsOrderAndUnknownKeys(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "settings.json")
-	os.WriteFile(p, []byte(`{"z":1,"a":{"b":[1,2]},"statusLine":{"type":"command","command":"old"},"m":"x"}`), 0o644)
+	os.WriteFile(
+		p,
+		[]byte(`{"z":1,"a":{"b":[1,2]},"statusLine":{"type":"command","command":"old"},"m":"x"}`),
+		0o644,
+	)
 	if _, _, err := Install(p, sl, now); err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +121,8 @@ func TestInstallKeepsOrderAndUnknownKeys(t *testing.T) {
 		t.Fatal(got)
 	}
 	m := readJSON(t, p)
-	if m["statusLine"].(map[string]any)["command"] != "/usr/local/bin/csl" || m["a"].(map[string]any)["b"].([]any)[1] != 2.0 {
+	if m["statusLine"].(map[string]any)["command"] != "/usr/local/bin/csl" ||
+		m["a"].(map[string]any)["b"].([]any)[1] != 2.0 {
 		t.Fatal(m)
 	}
 	if !strings.HasSuffix(string(b), "}\n") || !strings.Contains(string(b), "\n  \"z\": 1") {
@@ -154,7 +182,11 @@ func TestInstallBackupName(t *testing.T) {
 func TestInstallOptionalFields(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "settings.json")
 	pad, ri := 0, 5
-	Install(p, StatusLine{Type: "command", Command: "csl", Padding: &pad, RefreshInterval: &ri}, now)
+	Install(
+		p,
+		StatusLine{Type: "command", Command: "csl", Padding: &pad, RefreshInterval: &ri},
+		now,
+	)
 	s := readJSON(t, p)["statusLine"].(map[string]any)
 	if s["padding"] != 0.0 || s["refreshInterval"] != 5.0 {
 		t.Fatal(s)
@@ -181,7 +213,11 @@ func TestUninstallAbsentIsNoop(t *testing.T) {
 	if err != nil || removed || bk != "" || len(backups(t, p)) != 0 {
 		t.Fatal(removed, bk, err)
 	}
-	if removed, _, err := Uninstall(filepath.Join(t.TempDir(), "none.json"), now); err != nil || removed {
+	if removed, _, err := Uninstall(
+		filepath.Join(t.TempDir(), "none.json"),
+		now,
+	); err != nil ||
+		removed {
 		t.Fatal(removed, err)
 	}
 }
@@ -209,7 +245,10 @@ func TestCommandQuotingAndWindows(t *testing.T) {
 	if got := Command("/Users/a b/csl", "darwin"); got != `'/Users/a b/csl'` {
 		t.Fatal(got)
 	}
-	if got := Command("/opt/it's $HOME/`x`/csl", "linux"); got != `'/opt/it'\''s $HOME/`+"`x`"+`/csl'` {
+	if got := Command(
+		"/opt/it's $HOME/`x`/csl",
+		"linux",
+	); got != `'/opt/it'\''s $HOME/`+"`x`"+`/csl'` {
 		t.Fatal(got)
 	}
 	for _, c := range "$`'\"()&;|<>*?#~!\\[]{}= " {
@@ -223,7 +262,10 @@ func TestCommandQuotingAndWindows(t *testing.T) {
 	if got := Command(`C:\a&b\csl.exe`, "windows"); got != `"C:/a&b/csl.exe"` {
 		t.Fatal(got)
 	}
-	if got := Command(`C:\Program Files\csl\csl.exe`, "windows"); got != `"C:/Program Files/csl/csl.exe"` {
+	if got := Command(
+		`C:\Program Files\csl\csl.exe`,
+		"windows",
+	); got != `"C:/Program Files/csl/csl.exe"` {
 		t.Fatal(got)
 	}
 }

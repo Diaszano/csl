@@ -2,9 +2,10 @@ package gitinfo
 
 import (
 	"context"
-	"fmt"
 	"os/exec"
 	"time"
+
+	"github.com/Diaszano/gocore/errorsx"
 )
 
 // computeFn is Compute; tests swap it.
@@ -33,7 +34,7 @@ func Compute(ctx context.Context, r Repo) (Status, error) {
 	go func() {
 		defer func() { // a panic here would escape the render's own recover
 			if p := recover(); p != nil {
-				ch <- result{Status{}, fmt.Errorf("git status: %v", p)}
+				ch <- result{Status{}, errorsx.Errorf("git status: %v", p)}
 			}
 		}()
 		st, err := nativeStatus(r)

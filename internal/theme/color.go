@@ -26,8 +26,22 @@ var ansiNames = map[string]uint8{
 
 // xterm16 is the standard xterm palette, used to approximate RGB in 16-color mode.
 var xterm16 = [16][3]uint8{
-	{0, 0, 0}, {205, 0, 0}, {0, 205, 0}, {205, 205, 0}, {0, 0, 238}, {205, 0, 205}, {0, 205, 205}, {229, 229, 229},
-	{127, 127, 127}, {255, 0, 0}, {0, 255, 0}, {255, 255, 0}, {92, 92, 255}, {255, 0, 255}, {0, 255, 255}, {255, 255, 255},
+	{0, 0, 0},
+	{205, 0, 0},
+	{0, 205, 0},
+	{205, 205, 0},
+	{0, 0, 238},
+	{205, 0, 205},
+	{0, 205, 205},
+	{229, 229, 229},
+	{127, 127, 127},
+	{255, 0, 0},
+	{0, 255, 0},
+	{255, 255, 0},
+	{92, 92, 255},
+	{255, 0, 255},
+	{0, 255, 255},
+	{255, 255, 255},
 }
 
 var cubeLevels = [6]uint8{0, 95, 135, 175, 215, 255}
@@ -35,7 +49,8 @@ var cubeLevels = [6]uint8{0, 95, 135, 175, 215, 255}
 // parseLiteral accepts "#rrggbb" or an index 0-255.
 func parseLiteral(s string) (Color, bool) {
 	if len(s) == 7 && s[0] == '#' {
-		v, err := strconv.ParseUint(s[1:], 16, 32)
+		// 6 hex digits fit in 24 bits, so the uint8 casts below cannot overflow.
+		v, err := strconv.ParseUint(s[1:], 16, 24)
 		if err != nil {
 			return Color{}, false
 		}
@@ -158,7 +173,13 @@ func (c Color) sgr(m Mode, bg bool) string {
 		if bg {
 			p = "48;2;"
 		}
-		return p + strconv.Itoa(int(c.r)) + ";" + strconv.Itoa(int(c.g)) + ";" + strconv.Itoa(int(c.b))
+		return p + strconv.Itoa(
+			int(c.r),
+		) + ";" + strconv.Itoa(
+			int(c.g),
+		) + ";" + strconv.Itoa(
+			int(c.b),
+		)
 	case Mode256:
 		return sgrIndexed(nearest256(c.r, c.g, c.b), bg)
 	default:

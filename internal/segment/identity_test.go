@@ -73,11 +73,17 @@ func TestDirFallbacks(t *testing.T) {
 	if text(it) != "claude-x" {
 		t.Fatal("model id fallback")
 	}
-	it, _ = Render(ctx(`{"workspace":{"git_worktree":"/r/.worktrees/feat-x"}}`), &config.Segment{Type: "worktree"})
+	it, _ = Render(
+		ctx(`{"workspace":{"git_worktree":"/r/.worktrees/feat-x"}}`),
+		&config.Segment{Type: "worktree"},
+	)
 	if text(it) != "feat-x" {
 		t.Fatal("worktree fallback")
 	}
-	it, _ = Render(ctx(`{"session_name":"my chat","session_id":"abcdefghij"}`), &config.Segment{Type: "session"})
+	it, _ = Render(
+		ctx(`{"session_name":"my chat","session_id":"abcdefghij"}`),
+		&config.Segment{Type: "session"},
+	)
 	if text(it) != "my chat" {
 		t.Fatal("session name wins over id")
 	}

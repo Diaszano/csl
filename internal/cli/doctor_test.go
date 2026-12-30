@@ -29,14 +29,22 @@ func TestDoctorBadConfig(t *testing.T) {
 	Main([]string{"install"}, te.Env)
 	os.WriteFile(te.configPath(), []byte("version = 7\n"), 0o644)
 	te.out.Reset()
-	if code := Main([]string{"doctor"}, te.Env); code != 1 || !strings.Contains(te.out.String(), "✗ config") || !strings.Contains(te.out.String(), "version 7") {
+	if code := Main(
+		[]string{"doctor"},
+		te.Env,
+	); code != 1 || !strings.Contains(te.out.String(), "✗ config") ||
+		!strings.Contains(te.out.String(), "version 7") {
 		t.Fatalf("%d\n%s", code, te.out.String())
 	}
 }
 
 func TestDoctorNotInstalled(t *testing.T) {
 	te := newEnv(t)
-	if code := Main([]string{"doctor"}, te.Env); code != 1 || !strings.Contains(te.out.String(), "csl install") {
+	if code := Main(
+		[]string{"doctor"},
+		te.Env,
+	); code != 1 ||
+		!strings.Contains(te.out.String(), "csl install") {
 		t.Fatalf("%d\n%s", code, te.out.String())
 	}
 	if !strings.Contains(te.out.String(), "! config") {
@@ -47,9 +55,14 @@ func TestDoctorNotInstalled(t *testing.T) {
 func TestDoctorOtherCommand(t *testing.T) {
 	te := newEnv(t)
 	os.MkdirAll(filepath.Dir(te.settingsPath()), 0o755)
-	os.WriteFile(te.settingsPath(), []byte(`{"statusLine":{"type":"command","command":"bash ~/.claude/statusline.sh"}}`), 0o644)
+	os.WriteFile(
+		te.settingsPath(),
+		[]byte(`{"statusLine":{"type":"command","command":"bash ~/.claude/statusline.sh"}}`),
+		0o644,
+	)
 	Main([]string{"doctor"}, te.Env)
-	if !strings.Contains(te.out.String(), "! statusLine") || !strings.Contains(te.out.String(), "statusline.sh") {
+	if !strings.Contains(te.out.String(), "! statusLine") ||
+		!strings.Contains(te.out.String(), "statusline.sh") {
 		t.Fatal(te.out.String())
 	}
 }
@@ -58,7 +71,11 @@ func TestDoctorBareCommandOnPath(t *testing.T) {
 	te := newEnv(t)
 	te.vars["PATH"] = filepath.Dir(te.Exe)
 	os.MkdirAll(filepath.Dir(te.settingsPath()), 0o755)
-	os.WriteFile(te.settingsPath(), []byte(`{"statusLine":{"type":"command","command":"csl"}}`), 0o644)
+	os.WriteFile(
+		te.settingsPath(),
+		[]byte(`{"statusLine":{"type":"command","command":"csl"}}`),
+		0o644,
+	)
 	Main([]string{"doctor"}, te.Env)
 	if !strings.Contains(te.out.String(), "✓ statusLine") {
 		t.Fatal(te.out.String())
@@ -85,7 +102,11 @@ func TestDoctorRecognizesQuotedCommand(t *testing.T) {
 	if code := Main([]string{"install"}, te.Env); code != 0 {
 		t.Fatal(code, te.err.String())
 	}
-	if got := statusLine(t, te.settingsPath())["command"]; got != "'"+strings.ReplaceAll(te.Exe, "'", `'\''`)+"'" {
+	if got := statusLine(t, te.settingsPath())["command"]; got != "'"+strings.ReplaceAll(
+		te.Exe,
+		"'",
+		`'\''`,
+	)+"'" {
 		t.Fatal(got)
 	}
 	te.out.Reset()
@@ -102,8 +123,16 @@ func TestInstallOldQuotingNoPrompt(t *testing.T) {
 	te.Exe = filepath.Join(dir, "csl")
 	os.WriteFile(te.Exe, []byte("bin"), 0o755)
 	os.MkdirAll(filepath.Dir(te.settingsPath()), 0o755)
-	os.WriteFile(te.settingsPath(), []byte(`{"statusLine":{"type":"command","command":`+strconv.Quote(`"`+te.Exe+`"`)+`}}`), 0o644)
-	if code := Main([]string{"install"}, te.Env); code != 0 || strings.Contains(te.out.String(), "Replace") {
+	os.WriteFile(
+		te.settingsPath(),
+		[]byte(`{"statusLine":{"type":"command","command":`+strconv.Quote(`"`+te.Exe+`"`)+`}}`),
+		0o644,
+	)
+	if code := Main(
+		[]string{"install"},
+		te.Env,
+	); code != 0 ||
+		strings.Contains(te.out.String(), "Replace") {
 		t.Fatal(code, te.out.String())
 	}
 }

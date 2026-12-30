@@ -2,11 +2,11 @@
 package theme
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/BurntSushi/toml"
+	"github.com/Diaszano/gocore/errorsx"
 )
 
 // Mode is the color depth the terminal can render.
@@ -44,7 +44,19 @@ func DetectMode(setting string, getenv func(string) string) Mode {
 }
 
 // RequiredKeys must be defined by every theme; presets use only these names.
-var RequiredKeys = []string{"text", "muted", "subtle", "red", "green", "yellow", "blue", "purple", "pink", "orange", "cyan"}
+var RequiredKeys = []string{
+	"text",
+	"muted",
+	"subtle",
+	"red",
+	"green",
+	"yellow",
+	"blue",
+	"purple",
+	"pink",
+	"orange",
+	"cyan",
+}
 
 func isRequiredKey(k string) bool { return slices.Contains(RequiredKeys, k) }
 
@@ -58,16 +70,16 @@ type Theme struct {
 func ParseTheme(name string, data []byte) (*Theme, error) {
 	colors := map[string]string{}
 	if err := toml.Unmarshal(data, &colors); err != nil {
-		return nil, fmt.Errorf("theme %s: %w", name, err)
+		return nil, errorsx.Errorf("theme %s: %w", name, err)
 	}
 	for _, k := range RequiredKeys {
 		if _, ok := colors[k]; !ok {
-			return nil, fmt.Errorf("theme %s: missing color %q", name, k)
+			return nil, errorsx.Errorf("theme %s: missing color %q", name, k)
 		}
 	}
 	for k, v := range colors {
 		if _, ok := parseLiteral(v); !ok {
-			return nil, fmt.Errorf("theme %s: color %q has invalid value %q", name, k, v)
+			return nil, errorsx.Errorf("theme %s: color %q has invalid value %q", name, k, v)
 		}
 	}
 	return &Theme{Name: name, Colors: colors}, nil

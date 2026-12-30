@@ -40,7 +40,12 @@ func TestFitTruncatesLast(t *testing.T) {
 func TestWriteSGRAndLink(t *testing.T) {
 	var b bytes.Buffer
 	bold := theme.Style{Bold: true}
-	Write(&b, []Item{{Spans: []Span{{Text: "x", Style: bold, Link: "https://e.x"}}}, it("y", 0)}, " ", theme.ModeTrue)
+	Write(
+		&b,
+		[]Item{{Spans: []Span{{Text: "x", Style: bold, Link: "https://e.x"}}}, it("y", 0)},
+		" ",
+		theme.ModeTrue,
+	)
 	want := "\x1b]8;;https://e.x\a\x1b[1mx\x1b[0m\x1b]8;;\a y"
 	if b.String() != want {
 		t.Fatalf("%q", b.String())
@@ -49,7 +54,12 @@ func TestWriteSGRAndLink(t *testing.T) {
 
 func TestWriteNoColorDropsSGR(t *testing.T) {
 	var b bytes.Buffer
-	Write(&b, []Item{{Spans: []Span{{Text: "x", Style: theme.Style{Bold: true}}}}}, " ", theme.ModeNone)
+	Write(
+		&b,
+		[]Item{{Spans: []Span{{Text: "x", Style: theme.Style{Bold: true}}}}},
+		" ",
+		theme.ModeNone,
+	)
 	if b.String() != "x" {
 		t.Fatalf("%q", b.String())
 	}
@@ -57,7 +67,12 @@ func TestWriteNoColorDropsSGR(t *testing.T) {
 
 func TestWriteGlueHasNoSeparator(t *testing.T) {
 	var b bytes.Buffer
-	Write(&b, []Item{it("a", 0), {Spans: []Span{{Text: "b"}}, Glue: true}, it("c", 0)}, " ", theme.ModeNone)
+	Write(
+		&b,
+		[]Item{it("a", 0), {Spans: []Span{{Text: "b"}}, Glue: true}, it("c", 0)},
+		" ",
+		theme.ModeNone,
+	)
 	if b.String() != "ab c" {
 		t.Fatalf("%q", b.String())
 	}
@@ -65,7 +80,12 @@ func TestWriteGlueHasNoSeparator(t *testing.T) {
 
 func TestWriteDropsLinkWithControlChars(t *testing.T) {
 	var b bytes.Buffer
-	Write(&b, []Item{{Spans: []Span{{Text: "x", Link: "https://e.x\a\x1b[31m"}}}}, " ", theme.ModeNone)
+	Write(
+		&b,
+		[]Item{{Spans: []Span{{Text: "x", Link: "https://e.x\a\x1b[31m"}}}},
+		" ",
+		theme.ModeNone,
+	)
 	if b.String() != "x" {
 		t.Fatalf("%q", b.String())
 	}

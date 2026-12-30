@@ -92,12 +92,32 @@ func TestParsePorcelain(t *testing.T) {
 		want Status
 	}{
 		{"clean", head, Status{Known: true}},
-		{"staged", head + "1 M. N... 100644 100644 100644 a b f\n", Status{Known: true, Dirty: true, Staged: 1}},
-		{"modified", head + "1 .M N... 100644 100644 100644 a b f\n", Status{Known: true, Dirty: true, Modified: 1}},
-		{"both", head + "2 RM N... 100644 100644 100644 a b R100 f\tg\n", Status{Known: true, Dirty: true, Staged: 1, Modified: 1}},
+		{
+			"staged",
+			head + "1 M. N... 100644 100644 100644 a b f\n",
+			Status{Known: true, Dirty: true, Staged: 1},
+		},
+		{
+			"modified",
+			head + "1 .M N... 100644 100644 100644 a b f\n",
+			Status{Known: true, Dirty: true, Modified: 1},
+		},
+		{
+			"both",
+			head + "2 RM N... 100644 100644 100644 a b R100 f\tg\n",
+			Status{Known: true, Dirty: true, Staged: 1, Modified: 1},
+		},
 		{"untracked", head + "? x\n", Status{Known: true, Dirty: true, Untracked: 1}},
-		{"unmerged", head + "u UU N... 1 2 3 4 a b c f\n", Status{Known: true, Dirty: true, Modified: 1}},
-		{"ahead behind", head + "# branch.upstream origin/main\n# branch.ab +2 -1\n", Status{Known: true, Ahead: 2, Behind: 1}},
+		{
+			"unmerged",
+			head + "u UU N... 1 2 3 4 a b c f\n",
+			Status{Known: true, Dirty: true, Modified: 1},
+		},
+		{
+			"ahead behind",
+			head + "# branch.upstream origin/main\n# branch.ab +2 -1\n",
+			Status{Known: true, Ahead: 2, Behind: 1},
+		},
 	}
 	for _, c := range cases {
 		if got := ParsePorcelain([]byte(c.in)); got != c.want {

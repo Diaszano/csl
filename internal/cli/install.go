@@ -16,7 +16,11 @@ import (
 func cmdInstall(args []string, e Env) int {
 	fs := flags("install", e)
 	name := fs.String("preset", preset.Default, "preset for a new config")
-	project := fs.Bool("project", false, "write ./.claude/settings.json instead of the user settings")
+	project := fs.Bool(
+		"project",
+		false,
+		"write ./.claude/settings.json instead of the user settings",
+	)
 	yes := fs.Bool("yes", false, "replace an existing statusLine without asking")
 	padding := fs.Int("padding", -1, "statusLine padding (columns)")
 	refresh := fs.Int("refresh-interval", 0, "statusLine refreshInterval (seconds)")
@@ -36,7 +40,12 @@ func cmdInstall(args []string, e Env) int {
 		json.Unmarshal(cur, &old)
 		ours := old.Command == command || isSelf(e, old.Command)
 		if !ours && !*yes {
-			fmt.Fprintf(e.Stdout, "%s already has a statusLine:\n  %s\nReplace it? [y/N] ", path, cur)
+			fmt.Fprintf(
+				e.Stdout,
+				"%s already has a statusLine:\n  %s\nReplace it? [y/N] ",
+				path,
+				cur,
+			)
 			ans, _ := bufio.NewReader(e.Stdin).ReadString('\n')
 			if a := strings.ToLower(strings.TrimSpace(ans)); a != "y" && a != "yes" {
 				return fail(e, "nothing changed")
@@ -80,7 +89,10 @@ func cmdInstall(args []string, e Env) int {
 	sample, _ := preset.Sample("full")
 	fmt.Fprintf(e.Stdout, "\nPreview with sample data:\n%s\n", renderWith(e, cfg, sample, 0))
 	if *refresh <= 0 && usesClock(cfg) {
-		fmt.Fprintln(e.Stdout, "\nhint: this config has a rotator or time segment; run `csl install --refresh-interval 5` so it also updates while Claude Code is idle")
+		fmt.Fprintln(
+			e.Stdout,
+			"\nhint: this config has a rotator or time segment; run `csl install --refresh-interval 5` so it also updates while Claude Code is idle",
+		)
 	}
 	return 0
 }
@@ -106,7 +118,11 @@ func usesClock(cfg *config.Config) bool {
 
 func cmdUninstall(args []string, e Env) int {
 	fs := flags("uninstall", e)
-	project := fs.Bool("project", false, "edit ./.claude/settings.json instead of the user settings")
+	project := fs.Bool(
+		"project",
+		false,
+		"edit ./.claude/settings.json instead of the user settings",
+	)
 	if fs.Parse(args) != nil {
 		return 2
 	}

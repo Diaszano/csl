@@ -123,7 +123,10 @@ func main() {
 				fmt.Printf("%-40s %12.0f %12.0f %7s  %s\n", r.name, r.base, r.head, ratio, status)
 			}
 			if failed {
-				fmt.Printf("benchmarks regressed more than %.0f%%, or none ran on both sides\n", (*maxRatio-1)*100)
+				fmt.Printf(
+					"benchmarks regressed more than %.0f%%, or none ran on both sides\n",
+					(*maxRatio-1)*100,
+				)
 				os.Exit(1)
 			}
 			return

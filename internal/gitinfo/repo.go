@@ -68,7 +68,13 @@ func (r Repo) Key() string {
 	head, _ := os.ReadFile(filepath.Join(r.GitDir, "HEAD"))
 	idx := "-"
 	if fi, err := os.Stat(filepath.Join(r.GitDir, "index")); err == nil {
-		idx = strconv.FormatInt(fi.ModTime().UnixNano(), 10) + ":" + strconv.FormatInt(fi.Size(), 10)
+		idx = strconv.FormatInt(
+			fi.ModTime().UnixNano(),
+			10,
+		) + ":" + strconv.FormatInt(
+			fi.Size(),
+			10,
+		)
 	}
 	return strings.TrimSpace(string(head)) + "|" + idx
 }

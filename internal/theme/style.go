@@ -1,8 +1,9 @@
 package theme
 
 import (
-	"fmt"
 	"strings"
+
+	"github.com/Diaszano/gocore/errorsx"
 )
 
 // Style is a set of attributes plus foreground and background colors.
@@ -56,14 +57,14 @@ func ParseStyle(s string, th *Theme) (Style, error) {
 		if bgWord, isBG := strings.CutPrefix(w, "bg:"); isBG {
 			c, ok := resolveColor(bgWord, th)
 			if !ok {
-				return Style{}, fmt.Errorf("unknown color %q in style %q", bgWord, s)
+				return Style{}, errorsx.Errorf("unknown color %q in style %q", bgWord, s)
 			}
 			st.BG = c
 			continue
 		}
 		c, ok := resolveColor(w, th)
 		if !ok {
-			return Style{}, fmt.Errorf("unknown color %q in style %q", w, s)
+			return Style{}, errorsx.Errorf("unknown color %q in style %q", w, s)
 		}
 		st.FG = c
 	}
@@ -83,7 +84,7 @@ func ValidStyle(s string) error {
 			continue
 		}
 		if _, ok := resolveColor(w, nil); !ok {
-			return fmt.Errorf("unknown color %q in style %q", w, s)
+			return errorsx.Errorf("unknown color %q in style %q", w, s)
 		}
 	}
 	return nil

@@ -41,12 +41,16 @@ func Refresh(root, cacheDir string, now func() time.Time) error {
 	key := r.Key() // read before computing: a change during the run invalidates the entry
 	ctx, cancel := context.WithTimeout(context.Background(), refreshLimit)
 	defer cancel()
-	t := time.Now()
+	t := time.Now() //nolint:clock-seam
 	st, err := computeFn(ctx, r)
 	if err != nil {
 		st = Status{} // stored anyway, so renders stop respawning for a repo that always fails
 	}
-	if serr := cache.Store(cacheDir, name+".json", entry{key, now(), time.Since(t), st}); err == nil {
+	if serr := cache.Store(
+		cacheDir,
+		name+".json",
+		entry{key, now(), time.Since(t), st}, //nolint:clock-seam
+	); err == nil {
 		err = serr
 	}
 	return err
@@ -54,7 +58,8 @@ func Refresh(root, cacheDir string, now func() time.Time) error {
 
 // acquire creates the lock and returns the token written into it.
 func acquire(lock string, now time.Time) (string, bool) {
-	token := strconv.Itoa(os.Getpid()) + "-" + strconv.FormatInt(time.Now().UnixNano(), 36)
+	nanos := time.Now().UnixNano() //nolint:clock-seam
+	token := strconv.Itoa(os.Getpid()) + "-" + strconv.FormatInt(nanos, 36)
 	for try := 0; try < 2; try++ {
 		f, err := os.OpenFile(lock, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 		if err == nil {

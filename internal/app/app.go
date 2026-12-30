@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/Diaszano/gocore/ptr"
+
 	"github.com/Diaszano/csl/internal/cache"
 	"github.com/Diaszano/csl/internal/config"
 	"github.com/Diaszano/csl/internal/gitinfo"
@@ -40,7 +42,12 @@ func usesGit(cfg *config.Config) bool {
 	return false
 }
 
-func fetchGit(cfg *config.Config, in *input.Session, env func(string) string, now time.Time) *gitinfo.Status {
+func fetchGit(
+	cfg *config.Config,
+	in *input.Session,
+	env func(string) string,
+	now time.Time,
+) *gitinfo.Status {
 	dir, ok := in.Str("workspace.current_dir")
 	if !ok {
 		dir, _ = in.Str("cwd")
@@ -50,7 +57,7 @@ func fetchGit(cfg *config.Config, in *input.Session, env func(string) string, no
 		CacheDir:   cdir,
 		Timeout:    time.Duration(max(cfg.TimeoutMS, 1)) * time.Millisecond,
 		TTL:        gitTTL,
-		Background: cfg.Git.BackgroundRefresh == nil || *cfg.Git.BackgroundRefresh,
+		Background: ptr.ValueOr(cfg.Git.BackgroundRefresh, true),
 		Spawn:      Spawn,
 		Now:        now,
 	})
@@ -64,15 +71,27 @@ func fetchGit(cfg *config.Config, in *input.Session, env func(string) string, no
 // Render builds the status line: one output line per config line that has something
 // to show, joined by "\n" with no trailing newline.
 func Render(cfg *config.Config, in *input.Session, env func(string) string, now time.Time) []byte {
+	var git *gitinfo.Status
+	if usesGit(cfg) {
+		git = fetchGit(cfg, in, env, now)
+	}
+	return RenderStatus(cfg, in, env, now, git)
+}
+
+// RenderStatus is Render with the git status already known, for previews without a repository.
+func RenderStatus(
+	cfg *config.Config,
+	in *input.Session,
+	env func(string) string,
+	now time.Time,
+	git *gitinfo.Status,
+) []byte {
 	th, err := preset.Theme(cfg.Theme)
 	if err != nil {
 		th, _ = preset.Theme("catppuccin-mocha")
 	}
 	mode := theme.DetectMode(cfg.ColorMode, env)
-	c := &segment.Context{In: in, Theme: th, Bar: cfg.Bar, Now: now, Env: env}
-	if usesGit(cfg) {
-		c.Git = fetchGit(cfg, in, env, now)
-	}
+	c := &segment.Context{In: in, Theme: th, Bar: cfg.Bar, Now: now, Env: env, Git: git}
 
 	width := 0 // 0 = no truncation (COLUMNS unknown)
 	if cols, err := strconv.Atoi(env("COLUMNS")); err == nil && cols > 0 {

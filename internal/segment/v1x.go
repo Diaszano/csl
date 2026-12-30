@@ -1,19 +1,21 @@
 package segment
 
 import (
-	"fmt"
 	"os"
 	"runtime"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/Diaszano/gocore/errorsx"
+	"github.com/Diaszano/gocore/ptr"
+
 	"github.com/Diaszano/csl/internal/config"
 	"github.com/Diaszano/csl/internal/render"
 )
 
-// hostname is replaced by tests.
-var hostname = os.Hostname
+// hostname and goos are replaced by tests and by the browser preview.
+var hostname, goos = os.Hostname, runtime.GOOS
 
 const defaultRotatorInterval = 5 // seconds
 
@@ -72,7 +74,12 @@ func buildPromptCache(c *Context, s *config.Segment) (Result, bool) {
 		state = "cold"
 	}
 	r.Key = state
-	r.Vals = map[string]string{"value": words(state, hit, expires), "state": state, "hit": hit, "expires": expires}
+	r.Vals = map[string]string{
+		"value":   words(state, hit, expires),
+		"state":   state,
+		"hit":     hit,
+		"expires": expires,
+	}
 	return r, true
 }
 
@@ -110,7 +117,7 @@ func buildRotator(c *Context, s *config.Segment) (Result, bool) {
 		return Result{}, false
 	}
 	interval := defaultRotatorInterval
-	if s.Interval != nil && *s.Interval > 0 {
+	if ptr.ValueOr(s.Interval, 0) > 0 {
 		interval = *s.Interval
 	}
 	n := int64(len(visible))
@@ -121,16 +128,20 @@ func buildRotator(c *Context, s *config.Segment) (Result, bool) {
 // validateOptions checks the options that only some types use.
 func validateOptions(s *config.Segment) error {
 	if s.Interval != nil && *s.Interval <= 0 {
-		return fmt.Errorf("%s: interval must be greater than 0 seconds, got %d", s.Type, *s.Interval)
+		return errorsx.Errorf(
+			"%s: interval must be greater than 0 seconds, got %d",
+			s.Type,
+			*s.Interval,
+		)
 	}
 	switch s.Type {
 	case "rotator":
 		if len(s.Children) == 0 {
-			return fmt.Errorf("rotator: needs at least one segment in children")
+			return errorsx.Errorf("rotator: needs at least one segment in children")
 		}
 	case "host":
 		if s.Mode != "" && s.Mode != "short" && s.Mode != "full" {
-			return fmt.Errorf("host: mode must be \"short\" or \"full\", got %q", s.Mode)
+			return errorsx.Errorf("host: mode must be \"short\" or \"full\", got %q", s.Mode)
 		}
 	}
 	return nil
@@ -143,7 +154,11 @@ func init() {
 		if len(dirs) == 0 && !s.ShowEmpty {
 			return Result{}, false
 		}
-		return Result{Vals: val(strconv.Itoa(len(dirs))), Num: float64(len(dirs)), HasNum: true}, true
+		return Result{
+			Vals:   val(strconv.Itoa(len(dirs))),
+			Num:    float64(len(dirs)),
+			HasNum: true,
+		}, true
 	})
 
 	Register("prompt_cache", "{value}", buildPromptCache)
@@ -171,7 +186,7 @@ func init() {
 	})
 
 	Register("os", "{value}", func(*Context, *config.Segment) (Result, bool) {
-		return Result{Vals: val(runtime.GOOS), Key: runtime.GOOS}, true
+		return Result{Vals: val(goos), Key: goos}, true
 	})
 
 	Register("rotator", "", buildRotator)
